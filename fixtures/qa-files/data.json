@@ -1,0 +1,65 @@
+{
+  "generatedBy": "QA AI file library",
+  "products": [
+    {
+      "sku": "SKU-1000",
+      "name": "Pro Monitor 1",
+      "price": 55.65,
+      "stock": 234
+    },
+    {
+      "sku": "SKU-1001",
+      "name": "Mini Monitor 2",
+      "price": 243.82,
+      "stock": 232
+    },
+    {
+      "sku": "SKU-1002",
+      "name": "Mini Headphone 3",
+      "price": 96.8,
+      "stock": 183
+    },
+    {
+      "sku": "SKU-1003",
+      "name": "Mini Monitor 4",
+      "price": 192.64,
+      "stock": 163
+    },
+    {
+      "sku": "SKU-1004",
+      "name": "Pro Cable 5",
+      "price": 347.75,
+      "stock": 133
+    },
+    {
+      "sku": "SKU-1005",
+      "name": "Mini Charger 6",
+      "price": 67.12,
+      "stock": 245
+    },
+    {
+      "sku": "SKU-1006",
+      "name": "Basic Headphone 7",
+      "price": 330.13,
+      "stock": 68
+    },
+    {
+      "sku": "SKU-1007",
+      "name": "Mini Monitor 8",
+      "price": 286.8,
+      "stock": 235
+    },
+    {
+      "sku": "SKU-1008",
+      "name": "Mini Keyboard 9",
+      "price": 180.07,
+      "stock": 239
+    },
+    {
+      "sku": "SKU-1009",
+      "name": "Pro Headphone 10",
+      "price": 18.21,
+      "stock": 126
+    }
+  ]
+}

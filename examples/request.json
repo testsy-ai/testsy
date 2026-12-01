@@ -1,0 +1,5 @@
+{
+  "url": "https://demo.playwright.dev/todomvc",
+  "scenario": "Add the todos Buy milk and Walk the dog. Mark Buy milk as completed. Check the Active filter shows only Walk the dog and the counter says 1 item left.",
+  "maxCostUsd": 0.3
+}

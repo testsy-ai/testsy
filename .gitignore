@@ -1,0 +1,8 @@
+node_modules/
+dist/
+testsy-runs/
+.qa/
+.env
+.env.local
+*.log
+*.tgz

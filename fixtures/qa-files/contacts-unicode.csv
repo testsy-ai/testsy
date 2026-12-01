@@ -1,0 +1,7 @@
+﻿id,first_name,last_name,email,city,note
+1,José,Müller,jose.muller@example.com,São Paulo,"Café ☕ order, ""large"""
+2,美咲,佐藤,misaki.sato@example.com,東京,"Multi-line
+note"
+3,Zoë,O'Brien,zoe.obrien@example.com,Dublin,"Comma, inside quotes"
+4,Ελένη,Παπαδοπούλου,eleni@example.com,Αθήνα,Emoji 🎉 test
+5,Ahmed,Al-Sayed,ahmed@example.com,القاهرة,Right-to-left text

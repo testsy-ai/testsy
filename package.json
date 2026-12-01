@@ -1,0 +1,83 @@
+{
+  "name": "testsy",
+  "version": "0.1.0",
+  "description": "Plain-language QA tests for web apps: an AI agent runs them in a real browser and proves each check with the value and the screen it was decided on.",
+  "license": "Apache-2.0",
+  "author": "Testsy",
+  "homepage": "https://github.com/testsy-ai/testsy#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/testsy-ai/testsy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/testsy-ai/testsy/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "bin": {
+    "testsy": "dist/cli/main.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "fixtures/qa-files",
+    "schema",
+    "skills",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "keywords": [
+    "qa",
+    "testing",
+    "e2e",
+    "ai",
+    "agent",
+    "playwright",
+    "browser",
+    "llm"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "eslint src tests scripts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "tsx --test 'tests/**/*.test.ts'",
+    "schemas": "tsx scripts/schemas.ts",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
+    "testsy": "tsx src/cli/main.ts"
+  },
+  "dependencies": {
+    "csv-parse": "6.1.0",
+    "dotenv": "16.6.1",
+    "playwright": "1.63.0",
+    "sharp": "0.34.5",
+    "tsx": "4.20.6",
+    "zod": "3.25.76",
+    "zod-to-json-schema": "3.25.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.19.0",
+    "eslint": "10.16.0",
+    "prettier": "3.10.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

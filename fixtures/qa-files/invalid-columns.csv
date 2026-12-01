@@ -1,0 +1,6 @@
+id,first_name,last_name,email
+1,Alex,Example,alex@example.com
+2,Sam,Sample
+3,Jordan,Tester,jordan@example.com,EXTRA,COLUMNS
+4,Taylor,Demo,not-an-email
+5,"Unclosed,quote,casey@example.com

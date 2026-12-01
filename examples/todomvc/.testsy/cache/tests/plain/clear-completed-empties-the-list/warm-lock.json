@@ -1,0 +1,411 @@
+{
+  "version": "v11-warm-1",
+  "id": "lock-947d33ca9362",
+  "coldRunId": "v12-3d00e825-7f81-457a-95e5-7f3354c6d1a2",
+  "coldOut": "(recorded)",
+  "request": {
+    "url": "https://demo.playwright.dev/todomvc",
+    "scenario": "Add a todo called Pay rent, mark it completed, click Clear completed, and check the list has no todos left."
+  },
+  "contract": {
+    "obligations": [
+      {
+        "id": "add_todo",
+        "kind": "action",
+        "requirement": "Add a todo called Pay rent.",
+        "sourceQuote": "Add a todo called Pay rent",
+        "phase": "checkpoint",
+        "dependsOn": []
+      },
+      {
+        "id": "todo_added",
+        "kind": "observation",
+        "requirement": "Confirm the todo added is named Pay rent and is present in the list; this identifies the same todo to be completed.",
+        "sourceQuote": "Add a todo called Pay rent, mark it completed",
+        "phase": "checkpoint",
+        "dependsOn": [],
+        "preconditions": ["add_todo"]
+      },
+      {
+        "id": "complete_todo",
+        "kind": "action",
+        "requirement": "Mark that same Pay rent todo completed.",
+        "sourceQuote": "mark it completed",
+        "phase": "checkpoint",
+        "dependsOn": ["todo_added"],
+        "preconditions": ["todo_added"]
+      },
+      {
+        "id": "todo_completed",
+        "kind": "observation",
+        "requirement": "Confirm the same Pay rent todo is marked completed.",
+        "sourceQuote": "mark it completed",
+        "phase": "checkpoint",
+        "dependsOn": [],
+        "preconditions": ["complete_todo"]
+      },
+      {
+        "id": "clear_completed",
+        "kind": "action",
+        "requirement": "Click Clear completed.",
+        "sourceQuote": "click Clear completed",
+        "phase": "checkpoint",
+        "dependsOn": [],
+        "preconditions": ["todo_completed"]
+      },
+      {
+        "id": "list_empty",
+        "kind": "observation",
+        "requirement": "After clicking Clear completed, confirm the list has no todos left.",
+        "sourceQuote": "check the list has no todos left",
+        "phase": "final",
+        "dependsOn": [],
+        "preconditions": ["clear_completed"]
+      }
+    ]
+  },
+  "integrity": {
+    "requestHash": "3e2b97e48e10eb46b5c6b6cb58a8d6dca569aa4aab0a558ae58634d057f5f5f3",
+    "contractHash": "9499ef440e97c0e8392504c3699ee53f82b1e6a80d886c40e34b176f8e8b7d52"
+  },
+  "steps": [
+    {
+      "id": "a1",
+      "kind": "act",
+      "action": {
+        "type": "fill",
+        "ref": "e4",
+        "text": "Pay rent"
+      },
+      "intent": {
+        "description": "Enter the requested todo title",
+        "target": "New todo input",
+        "value": "Pay rent",
+        "expectedEffect": "The todo is submitted to the list"
+      },
+      "requirements": ["add_todo"],
+      "checkpoint": false,
+      "target": {
+        "tag": "input",
+        "role": "textbox",
+        "name": "What needs to be done?",
+        "text": "",
+        "landmark": "header",
+        "sig": {
+          "classes": ["new-todo"]
+        },
+        "ordinal": 0,
+        "structureKey": "input|textbox|new-todo|header|",
+        "anchor": {
+          "key": "input|textbox|todos|header|",
+          "index": 0
+        }
+      },
+      "selection": "identity",
+      "optional": false,
+      "reason": "Use the todo-entry field to add the specifically requested title.",
+      "visual": {
+        "path": "visual/a1.png",
+        "box": {
+          "x": 80,
+          "y": 81,
+          "width": 550,
+          "height": 66
+        },
+        "cropped": true,
+        "viewportBox": {
+          "x": 365,
+          "y": 175,
+          "width": 550,
+          "height": 66
+        }
+      },
+      "expect": {
+        "navigated": false,
+        "urlAfterPath": "/todomvc/",
+        "state": {
+          "checked": false,
+          "value": "Pay rent"
+        }
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "act",
+      "action": {
+        "type": "press",
+        "ref": "e4",
+        "key": "Enter"
+      },
+      "intent": {
+        "description": "Submit the new todo",
+        "target": "Todo list",
+        "value": "Pay rent",
+        "expectedEffect": "A Pay rent todo appears in the list"
+      },
+      "requirements": ["add_todo"],
+      "checkpoint": true,
+      "target": {
+        "tag": "input",
+        "role": "textbox",
+        "name": "What needs to be done?",
+        "text": "",
+        "landmark": "header",
+        "sig": {
+          "classes": ["new-todo"]
+        },
+        "ordinal": 0,
+        "structureKey": "input|textbox|new-todo|header|",
+        "anchor": {
+          "key": "input|textbox|todos|header|",
+          "index": 0
+        }
+      },
+      "selection": "identity",
+      "optional": false,
+      "reason": "Submit the requested todo through the todo-entry control.",
+      "visual": {
+        "path": "visual/a2.png",
+        "box": {
+          "x": 80,
+          "y": 81,
+          "width": 550,
+          "height": 66
+        },
+        "cropped": true,
+        "viewportBox": {
+          "x": 365,
+          "y": 175,
+          "width": 550,
+          "height": 66
+        }
+      },
+      "expect": {
+        "navigated": false,
+        "urlAfterPath": "/todomvc/",
+        "state": {
+          "checked": false
+        },
+        "outcome": "The list shows Pay rent and the footer shows 1 item left. The input was submitted and cleared."
+      }
+    },
+    {
+      "id": "c0",
+      "kind": "capture",
+      "name": "Pay rent todo present",
+      "requirements": ["todo_added"],
+      "captureKind": "element",
+      "subject": "Pay rent todo",
+      "property": "text",
+      "context": "Todo list item name before marking it completed",
+      "targets": [
+        {
+          "tag": "li",
+          "role": "listitem",
+          "name": "",
+          "text": "Pay rent",
+          "sig": {
+            "testid": "todo-item"
+          },
+          "ordinal": 0,
+          "structureKey": "li|listitem|||"
+        },
+        {
+          "tag": "label",
+          "role": null,
+          "name": "",
+          "text": "Pay rent",
+          "sig": {
+            "testid": "todo-title"
+          },
+          "ordinal": 0,
+          "structureKey": "label||||"
+        }
+      ]
+    },
+    {
+      "id": "a3",
+      "kind": "act",
+      "action": {
+        "type": "click",
+        "ref": "e10",
+        "count": null,
+        "button": null,
+        "modifiers": null
+      },
+      "intent": {
+        "description": "Mark the Pay rent todo completed",
+        "target": "Pay rent checkbox",
+        "value": "checked",
+        "expectedEffect": "The same Pay rent item is marked completed"
+      },
+      "requirements": ["complete_todo"],
+      "checkpoint": true,
+      "target": {
+        "tag": "label",
+        "role": "checkbox",
+        "name": "",
+        "text": "Mark all as complete",
+        "sig": {},
+        "ordinal": 0,
+        "structureKey": "label|checkbox|||",
+        "anchor": {
+          "key": "label|checkbox|Pay rent||",
+          "index": 0
+        }
+      },
+      "selection": "identity",
+      "optional": false,
+      "reason": "Complete the same Pay rent todo added earlier.",
+      "visual": {
+        "path": "visual/a3.png",
+        "box": {
+          "x": 80,
+          "y": 80,
+          "width": 34,
+          "height": 60
+        },
+        "cropped": true,
+        "viewportBox": {
+          "x": 365,
+          "y": 176,
+          "width": 34,
+          "height": 60
+        }
+      },
+      "expect": {
+        "navigated": false,
+        "urlAfterPath": "/todomvc/",
+        "outcome": "The item remains in the list and the mark-all checkbox is checked. Footer shows 0 items left, confirming completion."
+      }
+    },
+    {
+      "id": "c1",
+      "kind": "capture",
+      "name": "Completed Pay rent todo",
+      "requirements": ["todo_completed"],
+      "captureKind": "element",
+      "subject": "Pay rent todo",
+      "property": "text",
+      "context": "Pay rent is present; checked completion control and zero items left indicate it is completed",
+      "targets": [
+        {
+          "tag": "label",
+          "role": "checkbox",
+          "name": "",
+          "text": "Mark all as complete",
+          "sig": {},
+          "ordinal": 0,
+          "structureKey": "label|checkbox|||",
+          "anchor": {
+            "key": "label|checkbox|Pay rent||",
+            "index": 0
+          }
+        },
+        {
+          "tag": "li",
+          "role": "listitem",
+          "name": "",
+          "text": "Pay rent",
+          "sig": {
+            "classes": ["completed"],
+            "testid": "todo-item"
+          },
+          "ordinal": 0,
+          "structureKey": "li|listitem|completed||"
+        }
+      ],
+      "sourceCaptureIds": ["c0"]
+    },
+    {
+      "id": "a4",
+      "kind": "act",
+      "action": {
+        "type": "click",
+        "ref": "e21",
+        "count": null,
+        "button": null,
+        "modifiers": null
+      },
+      "intent": {
+        "description": "Clear completed todo items",
+        "target": "Clear completed button",
+        "value": null,
+        "expectedEffect": "Completed Pay rent is removed from the list"
+      },
+      "requirements": ["clear_completed"],
+      "checkpoint": true,
+      "target": {
+        "tag": "button",
+        "role": "button",
+        "name": "",
+        "text": "Clear completed",
+        "landmark": "footer",
+        "sig": {
+          "classes": ["clear-completed"]
+        },
+        "ordinal": 0,
+        "structureKey": "button|button|clear-completed|footer|",
+        "anchor": {
+          "key": "button|button|todos|footer|",
+          "index": 0
+        }
+      },
+      "selection": "identity",
+      "optional": false,
+      "reason": "The request specifically requires clicking Clear completed.",
+      "visual": {
+        "path": "visual/a4.png",
+        "box": {
+          "x": 81,
+          "y": 81,
+          "width": 99,
+          "height": 20
+        },
+        "cropped": true,
+        "viewportBox": {
+          "x": 801,
+          "y": 311,
+          "width": 99,
+          "height": 20
+        }
+      },
+      "expect": {
+        "navigated": false,
+        "urlAfterPath": "/todomvc/",
+        "outcome": "The current observation contains no todo item or todo-list controls. The engine reports the Clear completed button and list filters disappeared after the click."
+      }
+    }
+  ],
+  "compile": {
+    "calls": 1,
+    "classifications": [
+      {
+        "id": "a1",
+        "selection": "identity",
+        "optional": false,
+        "reason": "Use the todo-entry field to add the specifically requested title."
+      },
+      {
+        "id": "a2",
+        "selection": "identity",
+        "optional": false,
+        "reason": "Submit the requested todo through the todo-entry control."
+      },
+      {
+        "id": "a3",
+        "selection": "identity",
+        "optional": false,
+        "reason": "Complete the same Pay rent todo added earlier."
+      },
+      {
+        "id": "a4",
+        "selection": "identity",
+        "optional": false,
+        "reason": "The request specifically requires clicking Clear completed."
+      }
+    ],
+    "skipped": []
+  },
+  "coldMs": 43571
+}

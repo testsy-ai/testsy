@@ -1,0 +1,21 @@
+sku;name;category;price;stock
+SKU-1000;Pro Monitor 1;Monitors;55,65;234
+SKU-1001;Mini Monitor 2;Chargers;243,82;232
+SKU-1002;Mini Headphone 3;Monitors;96,80;183
+SKU-1003;Mini Monitor 4;Monitors;192,64;163
+SKU-1004;Pro Cable 5;Cables;347,75;133
+SKU-1005;Mini Charger 6;Chargers;67,12;245
+SKU-1006;Basic Headphone 7;Chargers;330,13;68
+SKU-1007;Mini Monitor 8;Keyboards;286,80;235
+SKU-1008;Mini Keyboard 9;Monitors;180,07;239
+SKU-1009;Pro Headphone 10;Chargers;18,21;126
+SKU-1010;Pro Headphone 11;Keyboards;312,47;218
+SKU-1011;Ultra Keyboard 12;Monitors;334,06;146
+SKU-1012;Ultra Monitor 13;Monitors;165,40;59
+SKU-1013;Ultra Charger 14;Headphones;396,43;171
+SKU-1014;Pro Headphone 15;Monitors;362,26;145
+SKU-1015;Basic Cable 16;Monitors;109,77;31
+SKU-1016;Basic Keyboard 17;Keyboards;39,05;204
+SKU-1017;Basic Keyboard 18;Cables;11,97;109
+SKU-1018;Mini Charger 19;Chargers;243,58;194
+SKU-1019;Basic Keyboard 20;Monitors;135,06;225

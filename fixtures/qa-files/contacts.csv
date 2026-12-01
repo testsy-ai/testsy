@@ -1,0 +1,26 @@
+id,first_name,last_name,email,phone,city,signup_date
+1,Jordan,Prototype,jordan.prototype1@example.com,0491 570 100,Melbourne,2026-01-01
+2,Casey,Sample,casey.sample2@example.com,0491 570 101,Darwin,2026-02-02
+3,Emerson,Dummy,emerson.dummy3@example.com,0491 570 102,Darwin,2026-03-03
+4,Harper,Fixture,harper.fixture4@example.com,0491 570 103,Perth,2026-04-04
+5,Sam,Dummy,sam.dummy5@example.com,0491 570 104,Sydney,2026-05-05
+6,Skyler,Fixture,skyler.fixture6@example.com,0491 570 105,Canberra,2026-06-06
+7,Quinn,Example,quinn.example7@example.com,0491 570 106,Darwin,2026-07-07
+8,Casey,Demo,casey.demo8@example.com,0491 570 107,Melbourne,2026-08-08
+9,Skyler,Placeholder,skyler.placeholder9@example.com,0491 570 108,Sydney,2026-09-09
+10,Alex,Example,alex.example10@example.com,0491 570 109,Sydney,2026-01-10
+11,Skyler,Fixture,skyler.fixture11@example.com,0491 570 110,Perth,2026-02-11
+12,Morgan,Example,morgan.example12@example.com,0491 570 111,Perth,2026-03-12
+13,Emerson,Dummy,emerson.dummy13@example.com,0491 570 112,Darwin,2026-04-13
+14,Avery,Demo,avery.demo14@example.com,0491 570 113,Hobart,2026-05-14
+15,Taylor,Demo,taylor.demo15@example.com,0491 570 114,Darwin,2026-06-15
+16,Casey,Example,casey.example16@example.com,0491 570 115,Canberra,2026-07-16
+17,Finley,Specimen,finley.specimen17@example.com,0491 570 116,Melbourne,2026-08-17
+18,Jordan,Mock,jordan.mock18@example.com,0491 570 117,Melbourne,2026-09-18
+19,Rowan,Placeholder,rowan.placeholder19@example.com,0491 570 118,Canberra,2026-01-19
+20,Avery,Demo,avery.demo20@example.com,0491 570 119,Adelaide,2026-02-20
+21,Casey,Prototype,casey.prototype21@example.com,0491 570 120,Darwin,2026-03-21
+22,Finley,Specimen,finley.specimen22@example.com,0491 570 121,Canberra,2026-04-22
+23,Quinn,Example,quinn.example23@example.com,0491 570 122,Darwin,2026-05-23
+24,Taylor,Fixture,taylor.fixture24@example.com,0491 570 123,Canberra,2026-06-24
+25,Harper,Tester,harper.tester25@example.com,0491 570 124,Hobart,2026-07-25

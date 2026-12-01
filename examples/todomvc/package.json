@@ -1,0 +1,12 @@
+{
+  "name": "testsy-example-todomvc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "testsy run",
+    "test:ci": "testsy run --strict-cache"
+  },
+  "devDependencies": {
+    "testsy": "^0.1.0"
+  }
+}

@@ -1,0 +1,322 @@
+{
+  "provenance": {
+    "source": "(a recorded run)",
+    "description": "Exact original request, plan and source-verified conclusions from failed attempt-2 call 100; stale c1, prior objections and one historical action retained as isolation controls. No semantic model qualification is claimed."
+  },
+  "originalRequest": "As a guest starting on the homepage, find hiking backpacks using the site's own search and filters. Choose an in-stock backpack sold by Decathlon, with a selectable variant and no quantity-dependent offer. Record its product identity, selected variant, currency and current unit price. Open its details and verify the identity and current price agree with the listing for the same variant. Reveal its capacity and material information. Add exactly one unit to the cart, verify the correct item and variant, change the quantity to two and verify the item line total is twice the recorded current unit price, excluding separately itemised delivery. Return to shopping and then reopen the cart to verify the item, variant and quantity are retained. Reduce the quantity to one and verify the line total returns to the single-unit amount. Remove that item and verify the cart is empty. Do not check out, create an account or enter personal details. A stock, variant or pricing-rule change must be explained; do not silently select a different product after adding it.",
+  "plan": {
+    "obligations": [
+      {
+        "id": "O1",
+        "kind": "action",
+        "requirement": "Start as a guest on the homepage; its screenshot is automatically recorded.",
+        "sourceQuote": "As a guest starting on the homepage",
+        "phase": "checkpoint",
+        "dependsOn": [],
+        "preconditions": []
+      },
+      {
+        "id": "O2",
+        "kind": "observation",
+        "requirement": "Use the site's own search and filters to choose an in-stock hiking backpack sold by Decathlon, with a selectable variant and no quantity-dependent offer. Record its product identity, selected variant, displayed currency and current unit price. Preserve displayed symbols and units, assuming consistent currency and unit conventions on this site.",
+        "sourceQuote": "find hiking backpacks using the site's own search and filters. Choose an in-stock backpack sold by Decathlon, with a selectable variant and no quantity-dependent offer. Record its product identity, selected variant, currency and current unit price.",
+        "phase": "checkpoint",
+        "dependsOn": [],
+        "preconditions": [
+          "O1"
+        ]
+      },
+      {
+        "id": "O3",
+        "kind": "comparison",
+        "requirement": "Open the chosen product's details and verify its identity and current price agree with the listing for the same selected variant. Reveal and record its capacity and material information.",
+        "sourceQuote": "Open its details and verify the identity and current price agree with the listing for the same variant. Reveal its capacity and material information.",
+        "phase": "checkpoint",
+        "dependsOn": [
+          "O2"
+        ],
+        "preconditions": [
+          "O2"
+        ]
+      },
+      {
+        "id": "O4",
+        "kind": "observation",
+        "requirement": "Add exactly one unit to the cart and verify it is the same product identity and selected variant recorded from the listing.",
+        "sourceQuote": "Add exactly one unit to the cart, verify the correct item and variant",
+        "phase": "checkpoint",
+        "dependsOn": [
+          "O2"
+        ],
+        "preconditions": [
+          "O2"
+        ]
+      },
+      {
+        "id": "O5",
+        "kind": "comparison",
+        "requirement": "Change the same cart item's quantity to two and verify its line total is twice the recorded current unit price, excluding separately itemised delivery.",
+        "sourceQuote": "change the quantity to two and verify the item line total is twice the recorded current unit price, excluding separately itemised delivery.",
+        "phase": "checkpoint",
+        "dependsOn": [
+          "O2",
+          "O4"
+        ],
+        "preconditions": [
+          "O4"
+        ]
+      },
+      {
+        "id": "O6",
+        "kind": "comparison",
+        "requirement": "Return to shopping, reopen the cart, and verify the same product identity and selected variant remain in the cart with quantity two.",
+        "sourceQuote": "Return to shopping and then reopen the cart to verify the item, variant and quantity are retained.",
+        "phase": "checkpoint",
+        "dependsOn": [
+          "O5"
+        ],
+        "preconditions": [
+          "O5"
+        ]
+      },
+      {
+        "id": "O7",
+        "kind": "comparison",
+        "requirement": "Reduce the same cart item's quantity to one and verify its line total returns to the single-unit amount, corresponding to the recorded current unit price.",
+        "sourceQuote": "Reduce the quantity to one and verify the line total returns to the single-unit amount.",
+        "phase": "checkpoint",
+        "dependsOn": [
+          "O2",
+          "O6"
+        ],
+        "preconditions": [
+          "O6"
+        ]
+      },
+      {
+        "id": "O8",
+        "kind": "observation",
+        "requirement": "Remove that same item and verify the cart is empty.",
+        "sourceQuote": "Remove that item and verify the cart is empty.",
+        "phase": "final",
+        "dependsOn": [
+          "O7"
+        ],
+        "preconditions": [
+          "O7"
+        ]
+      },
+      {
+        "id": "O9",
+        "kind": "constraint",
+        "requirement": "Do not check out, create an account, or enter personal details.",
+        "sourceQuote": "Do not check out, create an account or enter personal details.",
+        "phase": "throughout",
+        "dependsOn": [],
+        "preconditions": []
+      },
+      {
+        "id": "O10",
+        "kind": "constraint",
+        "requirement": "If stock, variant, or pricing-rule changes, explain the change; after adding the item, do not silently select a different product.",
+        "sourceQuote": "A stock, variant or pricing-rule change must be explained; do not silently select a different product after adding it.",
+        "phase": "throughout",
+        "dependsOn": [],
+        "preconditions": []
+      }
+    ]
+  },
+  "conclusions": [
+    {
+      "id": "O9",
+      "status": "verified",
+      "reason": "The supplied trace shows product search, detail review, cart quantity changes, return to shopping, cart reopening, and item removal. It contains no checkout action, account creation, or entry of personal details. The login/signup prompt visible in the final cart screenshot was not acted on.",
+      "sources": [
+        "a0",
+        "a1",
+        "a2",
+        "a20",
+        "a21",
+        "a22",
+        "a23",
+        "a24",
+        "a25",
+        "a26",
+        "a27",
+        "s90"
+      ]
+    },
+    {
+      "id": "O10",
+      "status": "verified",
+      "reason": "No stock, variant, or pricing-rule change is shown or reported. The added item is the Arpenaz 50 10 L backpack in Beige; the cart identifies its variant as ash beige, size 10L, sold by DECATHLON, and subsequent cart actions retain that same item and variant through removal. No different product was selected after adding it.",
+      "sources": [
+        "a9",
+        "a20",
+        "a21",
+        "a22",
+        "a24",
+        "a25",
+        "a26",
+        "a27"
+      ]
+    },
+    {
+      "id": "O1",
+      "status": "verified",
+      "reason": "The homepage URL and completed search-field interaction are recorded in the trace; the later product page shows Login, and no account or personal details were entered. This supports guest use from the homepage.",
+      "sources": [
+        "a1",
+        "a2",
+        "s25"
+      ]
+    },
+    {
+      "id": "O5",
+      "status": "verified",
+      "reason": "The same backpack is shown at $8.00 per unit with quantity 2, and the cart subtotal is $16.00. This is twice the recorded $8.00 unit price; delivery is separately listed as calculated at checkout. The $ symbol is preserved as displayed, assuming the same site currency convention.",
+      "sources": [
+        "c4",
+        "s70-region-c5",
+        "s70-region-c6"
+      ]
+    },
+    {
+      "id": "O6",
+      "status": "verified",
+      "reason": "After returning to shopping and reopening the cart, the screenshot shows the same DECATHLON Arpenaz 50 10 L backpack, ash beige variant, size 10L, at quantity 2 and $8.00 per unit.",
+      "sources": [
+        "a23",
+        "a24",
+        "s77-region-c7",
+        "s77-region-c8"
+      ]
+    },
+    {
+      "id": "O7",
+      "status": "verified",
+      "reason": "The same backpack remains in the cart at quantity 1, and the subtotal and total are each $8.00, matching the single-unit amount. Delivery is separately listed as calculated at checkout.",
+      "sources": [
+        "a25",
+        "c9",
+        "s81-region-c10"
+      ]
+    },
+    {
+      "id": "O8",
+      "status": "verified",
+      "reason": "After confirming removal of the backpack, the cart displays \u201cSorry, you don't have anything in your cart\u201d and the summary shows 0 items.",
+      "sources": [
+        "a27",
+        "s89"
+      ]
+    },
+    {
+      "id": "O2",
+      "status": "verified",
+      "reason": "The site search was filled with \u201chiking backpack,\u201d followed by filter-button and input interactions (a1\u2013a4); the resulting listing is a hiking-backpacks page (s21). The chosen beige Arpenaz 50 10 L backpack is shown at $8.00 with a \u201cFirst Technical Price\u201d label, not a quantity-dependent offer (s21, s21-region-c0). Its product page shows the beige variant selected and 10L In Stock (s25-region-c1). The cart identifies the seller as DECATHLON for this same item (s66-region-c4). Currency is displayed as \u201c$\u201d; on this same site the recorded price convention is $8.00, with no currency-code inference required.",
+      "sources": [
+        "a1",
+        "a2",
+        "a3",
+        "a4",
+        "s21",
+        "s21-region-c0",
+        "s25-region-c1",
+        "s66-region-c4"
+      ]
+    },
+    {
+      "id": "O3",
+      "status": "verified",
+      "reason": "The listing shows the beige backpack image and $8.00 price (s21-region-c0); the product details identify QUECHUA Arpenaz 50 10 L hiking backpack - Beige at $8.00, with Beige selected and 10L in stock (s25-region-c1). Thus the displayed identity and price agree for the same variant. Details give volume 10 litres, weight 145g, and dimensions 39 x 21 x 15 cm (s41-region-c2). Composition is main fabric 100.0% Polyester and lining 100.0% Polyester (s45).",
+      "sources": [
+        "s21-region-c0",
+        "s25-region-c1",
+        "s41-region-c2",
+        "s45"
+      ]
+    },
+    {
+      "id": "O4",
+      "status": "verified",
+      "reason": "After the add-to-cart action, the confirmation says the Arpenaz 50 10 L hiking backpack - Beige was added (s61). The cart shows it sold and shipped by DECATHLON, variant ash beige, size 10L, quantity 1, and displayed price $8.00 (s66-region-c4), matching the selected beige variant and product identity from the product page (s25-region-c1).",
+      "sources": [
+        "a20",
+        "s61",
+        "a21",
+        "s66-region-c4",
+        "s25-region-c1"
+      ]
+    }
+  ],
+  "staleCapture": {
+    "id": "c1",
+    "ref": "arpenaz_detail_selected",
+    "originActionId": "a9",
+    "sourceCaptureIds": [
+      "c0"
+    ],
+    "requirements": [
+      "O2",
+      "O3"
+    ],
+    "kind": "element",
+    "subject": "Quechua Arpenaz 50 10 L Hiking backpack - Beige, reference 8988229",
+    "property": "Product identity, displayed current price, selected color variation, and size stock",
+    "value": "QUECHUA | Reference: 8988229; Arpenaz 50 10 L hiking backpack - Beige; $8.00. Beige variation is selected (outlined swatch); size 10L is marked In Stock. Displayed price symbol is $.",
+    "context": "Decathlon product detail page. The listing capture recorded the same Arpenaz 50 10 L hiking backpack title and $8.00 price. Multiple color swatches indicate variants are offered. No quantity-dependent offer is visible here; a 10-Year Warranty label and First Technical Price label are shown.",
+    "uncertainty": "The page identifies the brand as QUECHUA but does not yet establish the seller as Decathlon. Exact selected-color name is inferred from the product title and beige appearance; the swatches have no visible text labels.",
+    "source": "screenshot",
+    "observation": "s25",
+    "revision": 9,
+    "tab": 0,
+    "urlRef": "location1",
+    "bbox": {
+      "x": 796,
+      "y": 351,
+      "width": 420,
+      "height": 306
+    },
+    "contextBox": {
+      "x": 796,
+      "y": 317,
+      "width": 420,
+      "height": 341
+    }
+  },
+  "previousIssues": [
+    {
+      "requirementId": "O2",
+      "reason": "The conclusion verifies that no quantity-dependent offer is shown, but the listing capture says its lower details are clipped and the detail capture does not establish the offer terms. Because the request requires choosing a backpack with no such offer, the eligibility claim needs a targeted source recheck. Preserve the displayed \u201c$\u201d and unit convention; no currency code or conversion is needed.",
+      "sourceQuote": "Choose an in-stock backpack sold by Decathlon, with a selectable variant and no quantity-dependent offer."
+    },
+    {
+      "requirementId": "O3",
+      "reason": "The price comparison is between a listing card showing $8.00 with color swatches and the detail page with Beige selected. The listing evidence does not identify a selected color variant or establish that its displayed price is for that same variant. Recheck the listing evidence for the same-variant comparison.",
+      "sourceQuote": "Open its details and verify the identity and current price agree with the listing for the same variant."
+    },
+    {
+      "requirementId": "O4",
+      "reason": "The details capture records Beige as selected, while the cart records the variant as \u201cash beige.\u201d The conclusion says these correspond, but the evidence notes that the product-page color name is inferred and does not establish the mapping. Recheck whether the cart item is the selected product variant before treating this requirement as verified.",
+      "sourceQuote": "Add exactly one unit to the cart, verify the correct item and variant"
+    }
+  ],
+  "historicalAction": {
+    "id": "a0",
+    "requirements": [],
+    "action": {
+      "type": "navigate",
+      "url": "https://www.decathlon.com.au/"
+    },
+    "description": "Open the starting page",
+    "execution": "dispatched",
+    "after": "s0",
+    "url": "https://www.decathlon.com.au/",
+    "observed": {
+      "observation": "s1",
+      "assessment": "not-observed",
+      "evidence": "The prior fill was rejected and not executed; the search field still shows its placeholder."
+    }
+  }
+}

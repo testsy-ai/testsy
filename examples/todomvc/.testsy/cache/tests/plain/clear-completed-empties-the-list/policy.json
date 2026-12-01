@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "mode": "warm",
+  "consecutiveReplayFailures": 0,
+  "reason": "Every step is a stable route step; replay deterministically",
+  "stats": {
+    "actions": 4,
+    "choices": 0,
+    "notReplayable": 0
+  },
+  "lock": "warm-lock.json",
+  "history": []
+}

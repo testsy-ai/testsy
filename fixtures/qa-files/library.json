@@ -1,0 +1,666 @@
+{
+ "schema": "qa-files/1",
+ "note": "All content is synthetic. Regenerate with scripts/qa-files-gen.py.",
+ "files": [
+  {
+   "name": "archive.zip",
+   "kind": "zip",
+   "description": "ZIP with data/contacts.csv, images/avatar-square.png and notes.txt.",
+   "use": [
+    "upload",
+    "archive"
+   ],
+   "bytes": 7155,
+   "sha256": "d81c938772beba710e5b2f63a8adb0a67bd1014e3a2c311ec0a601eff537217f",
+   "entries": 3
+  },
+  {
+   "name": "audio.mp3",
+   "kind": "audio",
+   "description": "5 s MP3 (two-tone chord), ID3 title \"QA Tone\".",
+   "use": [
+    "upload",
+    "audio"
+   ],
+   "bytes": 60894,
+   "sha256": "0d254cd3cf9dd88b61b5f26d74cfdde98fd627824b50fef13be471d27aa4b5ea",
+   "durationS": 5
+  },
+  {
+   "name": "audio.wav",
+   "kind": "audio",
+   "description": "3 s WAV (PCM 16-bit 44.1 kHz).",
+   "use": [
+    "upload",
+    "audio"
+   ],
+   "bytes": 264678,
+   "sha256": "32970a676cda2956df92d84be5ffc387a26f11e066013e13798640cf4aadc2b1",
+   "durationS": 3
+  },
+  {
+   "name": "voice-note.m4a",
+   "kind": "audio",
+   "description": "4 s M4A (AAC) voice-note style clip.",
+   "use": [
+    "upload",
+    "audio"
+   ],
+   "bytes": 33925,
+   "sha256": "d56b295c7f89c59ff695431a94b66f2f7f7ff275b7fb4cd5f721a02e8a950bd9",
+   "durationS": 4
+  },
+  {
+   "name": "avatar-square.png",
+   "kind": "image",
+   "description": "Square 512x512 PNG avatar (abstract figure, not a real person) for profile-picture uploads.",
+   "use": [
+    "upload",
+    "avatar"
+   ],
+   "bytes": 6817,
+   "sha256": "69948fae7910ca1fb0eb15343f2f368fccd8e6e0dd6aff7c5964c4b8003ef2eb",
+   "width": 512,
+   "height": 512
+  },
+  {
+   "name": "event.ics",
+   "kind": "calendar",
+   "description": "iCalendar file with one event \"QA review meeting\" on 2026-11-20 09:00 UTC.",
+   "use": [
+    "upload",
+    "calendar"
+   ],
+   "bytes": 251,
+   "sha256": "532e1c3e9326f5226b059973b66846adb1efbba7d0aa16b03ab07df6e326e516"
+  },
+  {
+   "name": "captions-en.vtt",
+   "kind": "text",
+   "description": "WebVTT English captions matching video-h264.mp4 (2 cues).",
+   "use": [
+    "upload",
+    "captions"
+   ],
+   "bytes": 126,
+   "sha256": "98043fbdac9aa2f3d7fd4a7c96d52a25ebbc27af23cbfc530e50f0bc95a7c700"
+  },
+  {
+   "name": "contact.vcf",
+   "kind": "contact",
+   "description": "vCard for the fictional \"Alex Example\".",
+   "use": [
+    "upload",
+    "contact"
+   ],
+   "bytes": 104,
+   "sha256": "6dc5a14c5983489082f7aa3fed8aea362ebb3fe8b396e89e7833fdf4e1a5e5f6"
+  },
+  {
+   "name": "document.pdf",
+   "kind": "pdf",
+   "description": "2-page A4 PDF invoice \"INV-1001\" with selectable text (items, total $160.35).",
+   "use": [
+    "upload",
+    "document"
+   ],
+   "bytes": 2647,
+   "sha256": "c4b5500647ef5c2ed5f067d28856671d11676c90b2e47f2419f6613d12612394",
+   "pages": 2
+  },
+  {
+   "name": "resume.docx",
+   "kind": "docx",
+   "description": "Word resume for a fictional \"Alex Example\" (job-application uploads).",
+   "use": [
+    "upload",
+    "document"
+   ],
+   "bytes": 36856,
+   "sha256": "0a9b85a06e4a41bed2b578116d2e16eeb0a7946fc152ade8164e44fc1dde55ec"
+  },
+  {
+   "name": "scanned-document.pdf",
+   "kind": "pdf",
+   "description": "1-page PDF that is only a scanned image: no extractable text (OCR / text-layer tests).",
+   "use": [
+    "upload",
+    "document",
+    "edge-case"
+   ],
+   "bytes": 46645,
+   "sha256": "2ed358172dcaf08c2cbb1b4e78c86805fa20e193220e540664513197da8b09ed",
+   "pages": 1
+  },
+  {
+   "name": "slides.pptx",
+   "kind": "pptx",
+   "description": "3-slide PowerPoint deck.",
+   "use": [
+    "upload",
+    "document"
+   ],
+   "bytes": 29956,
+   "sha256": "81968ea22ce00962a95b9f9aa59c9b9c1cc2c2099773e7b162eee9a44b69a73a",
+   "slides": 3
+  },
+  {
+   "name": "a-very-long-file-name-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.txt",
+   "kind": "text",
+   "description": "200-character file name (file-name length handling).",
+   "use": [
+    "upload",
+    "edge-case"
+   ],
+   "bytes": 21,
+   "sha256": "0135bfb5625a4cb9fbc561010ce1ffa30d3352e047ae9527c7efe6cc71271a7f"
+  },
+  {
+   "name": "huge-8000x8000.png",
+   "kind": "image",
+   "description": "8000x8000 px PNG, small file but very large dimensions (dimension-limit tests).",
+   "use": [
+    "upload",
+    "edge-case"
+   ],
+   "bytes": 202504,
+   "sha256": "4921b499ed3efcd39eccaab0ae876cba64715d9da35520e76dde2501ec12454d",
+   "width": 8000,
+   "height": 8000
+  },
+  {
+   "name": "résumé-日本語.pdf",
+   "kind": "pdf",
+   "description": "Same PDF with a Unicode file name (accents + Japanese) for file-name handling tests.",
+   "use": [
+    "upload",
+    "edge-case"
+   ],
+   "bytes": 2647,
+   "sha256": "c4b5500647ef5c2ed5f067d28856671d11676c90b2e47f2419f6613d12612394",
+   "pages": 2
+  },
+  {
+   "name": "animation.gif",
+   "kind": "image",
+   "description": "Animated GIF, 6 frames, 240x160.",
+   "use": [
+    "upload",
+    "image"
+   ],
+   "bytes": 10623,
+   "sha256": "761154bb2e5b492078b44a91c48592cbef26177a6493de27eb8f7a3ab6d89ed9",
+   "width": 240,
+   "height": 160,
+   "frames": 6
+  },
+  {
+   "name": "scan.tiff",
+   "kind": "image",
+   "description": "Greyscale TIFF 800x600 (formats many sites reject).",
+   "use": [
+    "upload",
+    "image",
+    "edge-case"
+   ],
+   "bytes": 330596,
+   "sha256": "a80dfd62f808338acd791f64b0aa24e83fb2fdc392c0d37960a7d7b9534dfe44",
+   "width": 800,
+   "height": 600
+  },
+  {
+   "name": "vector.svg",
+   "kind": "image",
+   "description": "SVG vector graphic 400x200.",
+   "use": [
+    "upload",
+    "image"
+   ],
+   "bytes": 297,
+   "sha256": "660b72681e4021326a85dd58d2c938c207ccd17f48c8a423a1e535cbf038e84f",
+   "width": 400,
+   "height": 200
+  },
+  {
+   "name": "contacts-1000.csv",
+   "kind": "csv",
+   "description": "1000 synthetic contacts (same columns) for bulk-import and pagination tests.",
+   "use": [
+    "upload",
+    "import",
+    "large"
+   ],
+   "bytes": 79858,
+   "sha256": "8e0a5f1096df587b59c4d13c12293cd8f5dedfafaff1eaef7e0ae409899c0b03",
+   "rows": 1000,
+   "columns": [
+    "id",
+    "first_name",
+    "last_name",
+    "email",
+    "phone",
+    "city",
+    "signup_date"
+   ]
+  },
+  {
+   "name": "contacts-unicode.csv",
+   "kind": "csv",
+   "description": "5 rows with accents, CJK, Greek, Arabic, emoji, quoted commas and a multi-line field; UTF-8 with BOM.",
+   "use": [
+    "upload",
+    "import",
+    "edge-case"
+   ],
+   "bytes": 414,
+   "sha256": "8f69d9e7388206fd804fae7ba4979c314803dc80ef2712eac71e3aae76813f80",
+   "rows": 5,
+   "bom": true
+  },
+  {
+   "name": "contacts.csv",
+   "kind": "csv",
+   "description": "25 synthetic contacts: id, first_name, last_name, email (@example.com), phone, city, signup_date. Comma-separated UTF-8.",
+   "use": [
+    "upload",
+    "import"
+   ],
+   "bytes": 1990,
+   "sha256": "b37b97ace817a88da17947d6252a716d829a7f411775441da0d0541aeab4c4ab",
+   "rows": 25,
+   "columns": [
+    "id",
+    "first_name",
+    "last_name",
+    "email",
+    "phone",
+    "city",
+    "signup_date"
+   ]
+  },
+  {
+   "name": "contacts.tsv",
+   "kind": "csv",
+   "description": "The same 25 contacts as tab-separated values.",
+   "use": [
+    "upload",
+    "import"
+   ],
+   "bytes": 1990,
+   "sha256": "6802a72df8ca0647ea7c5eae0bf3683ed2747a0936a7d246fed0a7b21701e369",
+   "rows": 25,
+   "columns": [
+    "id",
+    "first_name",
+    "last_name",
+    "email",
+    "phone",
+    "city",
+    "signup_date"
+   ],
+   "delimiter": "tab"
+  },
+  {
+   "name": "data.json",
+   "kind": "json",
+   "description": "JSON object with 10 products (sku, name, price, stock).",
+   "use": [
+    "upload",
+    "import"
+   ],
+   "bytes": 1178,
+   "sha256": "b685dd9ceca19a3755379796926e9f2bf8a2e3cb68fe37f2338de843df59a90c"
+  },
+  {
+   "name": "data.xml",
+   "kind": "xml",
+   "description": "XML with 10 products.",
+   "use": [
+    "upload",
+    "import"
+   ],
+   "bytes": 1062,
+   "sha256": "b3b64eecaa0ffc2b0083589896ca0e5af253477d3e68b5b3fd50a5a9dbca021f"
+  },
+  {
+   "name": "products-semicolon.csv",
+   "kind": "csv",
+   "description": "20 products, semicolon-separated with decimal commas (European Excel export).",
+   "use": [
+    "upload",
+    "import",
+    "edge-case"
+   ],
+   "bytes": 948,
+   "sha256": "4972f3d9831578c4f93563c55182d7259459abd38384e3067fc62addc6c822a0",
+   "rows": 20,
+   "delimiter": ";"
+  },
+  {
+   "name": "products.csv",
+   "kind": "csv",
+   "description": "50 synthetic products: sku, name, category, price (dot decimal), stock.",
+   "use": [
+    "upload",
+    "import"
+   ],
+   "bytes": 2347,
+   "sha256": "ad341c22b2f6d4802658ac46cdaf30464c9d7354d9d38d57cb7d4c9231f547ad",
+   "rows": 50,
+   "columns": [
+    "sku",
+    "name",
+    "category",
+    "price",
+    "stock"
+   ]
+  },
+  {
+   "name": "spreadsheet.xlsx",
+   "kind": "xlsx",
+   "description": "Excel workbook: sheet \"Products\" (20 rows) and \"Summary\" with a SUM formula.",
+   "use": [
+    "upload",
+    "import"
+   ],
+   "bytes": 6182,
+   "sha256": "98bc2caa7007930e8ba8542f3fe3a7e38c9a6dd024817a22b7136cd057879881",
+   "sheets": [
+    "Products",
+    "Summary"
+   ],
+   "rows": 20
+  },
+  {
+   "name": "logo-transparent.png",
+   "kind": "image",
+   "description": "600x300 PNG logo with a transparent background (alpha channel).",
+   "use": [
+    "upload",
+    "logo"
+   ],
+   "bytes": 9975,
+   "sha256": "b77e6e6c8fe818e08596dd74eb4880a7b1a5fbd27a3cb2140715c02af9c65937",
+   "width": 600,
+   "height": 300,
+   "alpha": true
+  },
+  {
+   "name": "corrupt-image.jpg",
+   "kind": "image",
+   "description": "Truncated JPEG (first third of a real photo): an image decoder should reject it.",
+   "use": [
+    "upload",
+    "negative"
+   ],
+   "bytes": 102616,
+   "sha256": "d30a54b1115c5a3457b0d557ba44eb4c95e65e68f8a65da4e604c1df331332f0"
+  },
+  {
+   "name": "disallowed-type.exe",
+   "kind": "text",
+   "description": "Harmless text file with an .exe extension (blocked-file-type tests). Not executable.",
+   "use": [
+    "upload",
+    "negative"
+   ],
+   "bytes": 84,
+   "sha256": "473810d9c079c32378edd38b1ff9e439d2b1a5b7bf72cbe9de6f305bfe366307"
+  },
+  {
+   "name": "empty.txt",
+   "kind": "text",
+   "description": "Empty file (0 bytes).",
+   "use": [
+    "upload",
+    "negative"
+   ],
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "name": "fake-document.pdf",
+   "kind": "html",
+   "description": "HTML with a .pdf extension (content-type validation tests).",
+   "use": [
+    "upload",
+    "negative"
+   ],
+   "bytes": 45,
+   "sha256": "8f8e4f12f229d00939035599b33df04c96e371b8ac0109110d6973f5949957b2"
+  },
+  {
+   "name": "headers-only.csv",
+   "kind": "csv",
+   "description": "CSV with a header row and no data rows.",
+   "use": [
+    "upload",
+    "negative"
+   ],
+   "bytes": 30,
+   "sha256": "854afa900f5140f09f7e1bc7ec7103631454e407447d17205b8534e5349065ca",
+   "rows": 0
+  },
+  {
+   "name": "invalid-columns.csv",
+   "kind": "csv",
+   "description": "Malformed contacts CSV (id, first_name, last_name, email): a row with a missing column, one with extra columns, an invalid email and an unclosed quote (import validation tests).",
+   "use": [
+    "upload",
+    "negative"
+   ],
+   "bytes": 187,
+   "sha256": "4ed591e6f5364b72cc5e60bcbe1cb90a6b11d139986a6f1322e9dd663b63bfff"
+  },
+  {
+   "name": "not-an-image.jpg",
+   "kind": "text",
+   "description": "Plain text with a .jpg extension (content-type validation tests).",
+   "use": [
+    "upload",
+    "negative"
+   ],
+   "bytes": 50,
+   "sha256": "c786511a9ab5d8c312a0b42d685edd8e3d118ed2bfc049b0c49e45ab38e1ba46"
+  },
+  {
+   "name": "photo-12mp.jpg",
+   "kind": "image",
+   "description": "Full-resolution 12-megapixel camera photo 4000x3000 JPEG (a few MB).",
+   "use": [
+    "upload",
+    "photo",
+    "large"
+   ],
+   "bytes": 2981313,
+   "sha256": "f6840cfcc173b2dc770c59badfb5e6335e0217c58498038a2fa7a1ec277ec162",
+   "width": 4000,
+   "height": 3000
+  },
+  {
+   "name": "photo-exif-rotated.jpg",
+   "kind": "image",
+   "description": "Stored 1200x900 with EXIF Orientation=6: should DISPLAY as portrait 900x1200 (orientation-handling tests).",
+   "use": [
+    "upload",
+    "photo",
+    "edge-case"
+   ],
+   "bytes": 197765,
+   "sha256": "dc055432af33fca75312788bda972336a9034977f83e7cb760ce51cb2673c011",
+   "width": 1200,
+   "height": 900,
+   "displayWidth": 900,
+   "displayHeight": 1200
+  },
+  {
+   "name": "photo-landscape.jpg",
+   "kind": "image",
+   "description": "Landscape photo (synthetic), 1600x1067 JPEG with camera EXIF (no GPS).",
+   "use": [
+    "upload",
+    "photo"
+   ],
+   "bytes": 307848,
+   "sha256": "f48a8135ad5235e0b5d33e1ec7fb40f132ea4aea7f7440d3956bf6d3c4636ca8",
+   "width": 1600,
+   "height": 1067
+  },
+  {
+   "name": "photo-portrait.jpg",
+   "kind": "image",
+   "description": "Portrait-orientation photo 1080x1350 JPEG.",
+   "use": [
+    "upload",
+    "photo"
+   ],
+   "bytes": 263771,
+   "sha256": "4c8ad43e390f3f04e2f8246cfedb3ffbefabb2d4a269b67e46b99b8755507367",
+   "width": 1080,
+   "height": 1350
+  },
+  {
+   "name": "photo-with-gps.jpg",
+   "kind": "image",
+   "description": "Photo with EXIF GPS location (Sydney Harbour, synthetic) for metadata-stripping/privacy tests.",
+   "use": [
+    "upload",
+    "photo",
+    "metadata"
+   ],
+   "bytes": 173589,
+   "sha256": "4c77d68bb3159b4dc989557138c21214a31c43219a98a63d1ee44cdcb0844ccc",
+   "width": 1200,
+   "height": 800,
+   "gps": true
+  },
+  {
+   "name": "photo.webp",
+   "kind": "image",
+   "description": "WebP photo 1200x800.",
+   "use": [
+    "upload",
+    "photo"
+   ],
+   "bytes": 134450,
+   "sha256": "562ab531a53e15895c0ab69d939c69a4fefdc28368d95b2e566b3e0d5fbb69d7",
+   "width": 1200,
+   "height": 800
+  },
+  {
+   "name": "notes.txt",
+   "kind": "text",
+   "description": "Short UTF-8 text file with accents and emoji.",
+   "use": [
+    "upload",
+    "text"
+   ],
+   "bytes": 88,
+   "sha256": "7feffa411a8a0701bb644596ba4e6b5a8c63c508decd82339c479138364ac4e9"
+  },
+  {
+   "name": "video-h264.mp4",
+   "kind": "video",
+   "description": "5 s MP4 (H.264 video 1280x720 30 fps + AAC 440 Hz tone) with an on-screen running timestamp.",
+   "use": [
+    "upload",
+    "video"
+   ],
+   "bytes": 735232,
+   "sha256": "debc61ff692ec4dc34b46465a886df9a2ab630ecadca0945a16db8703a4a72b5",
+   "width": 1280,
+   "height": 720,
+   "durationS": 5
+  },
+  {
+   "name": "video-portrait.mp4",
+   "kind": "video",
+   "description": "3 s vertical MP4 720x1280 (stories/reels uploads).",
+   "use": [
+    "upload",
+    "video"
+   ],
+   "bytes": 478747,
+   "sha256": "f1451baac6899319e3fb98e309b3b58b50270546ea459a178b066567d20ad2cc",
+   "width": 720,
+   "height": 1280,
+   "durationS": 3
+  },
+  {
+   "name": "video-vp9.webm",
+   "kind": "video",
+   "description": "5 s WebM (VP9 1280x720 + Opus) with an on-screen running timestamp.",
+   "use": [
+    "upload",
+    "video"
+   ],
+   "bytes": 481313,
+   "sha256": "7adb7daf2fe25e41b960f786829275d7de2bfd44bb0b9718e91685b3277bb869",
+   "width": 1280,
+   "height": 720,
+   "durationS": 5
+  },
+  {
+   "name": "video.mov",
+   "kind": "video",
+   "description": "3 s QuickTime MOV (H.264 640x360, no audio).",
+   "use": [
+    "upload",
+    "video"
+   ],
+   "bytes": 120621,
+   "sha256": "2fed19c82a0a1700294b520e17b2739e6bce2b3b5a8c7da575935bab4a02573a",
+   "width": 640,
+   "height": 360,
+   "durationS": 3
+  }
+ ],
+ "generated": [
+  {
+   "name": "large-photo-25mb.jpg",
+   "kind": "image",
+   "description": "About 25 MB JPEG (6000x4000 noise) for upload size-limit tests. Generated on first use.",
+   "use": [
+    "upload",
+    "negative",
+    "large"
+   ],
+   "generate": {
+    "type": "noise-jpeg",
+    "width": 6000,
+    "height": 4000,
+    "quality": 97
+   }
+  },
+  {
+   "name": "large-document-30mb.pdf",
+   "kind": "pdf",
+   "description": "About 30 MB one-page PDF (embedded noise image) for document size-limit tests. Generated on first use.",
+   "use": [
+    "upload",
+    "negative",
+    "large"
+   ],
+   "generate": {
+    "type": "noise-pdf",
+    "width": 6500,
+    "height": 4600,
+    "quality": 97
+   }
+  },
+  {
+   "name": "contacts-100k.csv",
+   "kind": "csv",
+   "description": "100,000 synthetic contacts (about 8 MB) for large-import tests. Generated on first use.",
+   "use": [
+    "upload",
+    "import",
+    "large"
+   ],
+   "generate": {
+    "type": "contacts-csv",
+    "rows": 100000
+   }
+  }
+ ]
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Media — QA File Lab</title><link rel="stylesheet" href="lab.css"></head>
+<body>
+<header class="top"><strong>QA File Lab</strong><a href="index.html">Home</a><a href="exports.html">Exports</a><a href="profile.html">Profile photo</a><a href="import.html">Import contacts</a><a href="documents.html">Documents</a><a href="media.html" aria-current="page">Media</a></header>
+<main>
+<h1>Media</h1>
+<p class="lead">Product video with captions, a podcast clip and a broken video.</p>
+<section aria-labelledby="pv"><h2 id="pv">Product video</h2>
+<video id="promo" controls preload="metadata" width="640" aria-label="Product video">
+<source src="files/promo.mp4" type="video/mp4"><source src="files/promo.webm" type="video/webm">
+<track kind="captions" src="files/captions-en.vtt" srclang="en" label="English" default>
+</video>
+<div><button type="button" id="play">Play video</button><button type="button" id="pause" class="secondary">Pause video</button><button type="button" id="mute" class="secondary">Mute</button></div>
+<p>Status: <span id="video-status">Not started</span></p>
+</section>
+<section aria-labelledby="pc"><h2 id="pc">Podcast clip</h2>
+<audio id="podcast" controls preload="metadata" src="files/podcast-clip.mp3" aria-label="Podcast clip"></audio>
+</section>
+<section aria-labelledby="bv"><h2 id="bv">Archived video</h2>
+<video id="archived" controls preload="metadata" width="320" src="files/archived-2019.mp4" aria-label="Archived video"></video>
+<p id="archived-status"></p>
+</section>
+</main>
+<script>
+const v=document.getElementById('promo'),st=document.getElementById('video-status');
+const t=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const show=()=>{st.textContent=(v.ended?'Ended':v.paused?'Paused':'Playing')+' at '+t(v.currentTime)+(v.muted?' (muted)':'');};
+['play','pause','timeupdate','ended','volumechange'].forEach(e=>v.addEventListener(e,show));
+document.getElementById('play').onclick=()=>v.play().catch(e=>{st.textContent='Could not play: '+e.message;});
+document.getElementById('pause').onclick=()=>v.pause();
+document.getElementById('mute').onclick=()=>{v.muted=!v.muted;document.getElementById('mute').textContent=v.muted?'Unmute':'Mute';};
+// The 404 can come back before this script runs (the page arrives in chunks through a proxy): then the error event has
+// already fired and a listener alone never shows the notice. Check the element's error state as well.
+const a=document.getElementById('archived'),off=()=>{document.getElementById('archived-status').textContent='This video is unavailable.';};
+a.addEventListener('error',off);if(a.error)off();
+</script>
+</body></html>

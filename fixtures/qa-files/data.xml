@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<products>
+  <product sku="SKU-1000"><name>Pro Monitor 1</name><price currency="AUD">55.65</price></product>
+  <product sku="SKU-1001"><name>Mini Monitor 2</name><price currency="AUD">243.82</price></product>
+  <product sku="SKU-1002"><name>Mini Headphone 3</name><price currency="AUD">96.80</price></product>
+  <product sku="SKU-1003"><name>Mini Monitor 4</name><price currency="AUD">192.64</price></product>
+  <product sku="SKU-1004"><name>Pro Cable 5</name><price currency="AUD">347.75</price></product>
+  <product sku="SKU-1005"><name>Mini Charger 6</name><price currency="AUD">67.12</price></product>
+  <product sku="SKU-1006"><name>Basic Headphone 7</name><price currency="AUD">330.13</price></product>
+  <product sku="SKU-1007"><name>Mini Monitor 8</name><price currency="AUD">286.80</price></product>
+  <product sku="SKU-1008"><name>Mini Keyboard 9</name><price currency="AUD">180.07</price></product>
+  <product sku="SKU-1009"><name>Pro Headphone 10</name><price currency="AUD">18.21</price></product>
+</products>
