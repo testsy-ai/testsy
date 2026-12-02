@@ -7,6 +7,6 @@
     "test:ci": "testsy run --strict-cache"
   },
   "devDependencies": {
-    "testsy": "^0.1.0"
+    "@testsy-ai/testsy": "^0.1.0"
   }
 }

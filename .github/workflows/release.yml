@@ -29,8 +29,8 @@ jobs:
       - run: npm run check
       - name: Publish to npm (skipped when this version is already there)
         run: |
-          if npm view "testsy@${GITHUB_REF_NAME#v}" version >/dev/null 2>&1; then
-            echo "testsy@${GITHUB_REF_NAME#v} is already on npm"
+          if npm view "@testsy-ai/testsy@${GITHUB_REF_NAME#v}" version >/dev/null 2>&1; then
+            echo "@testsy-ai/testsy@${GITHUB_REF_NAME#v} is already on npm"
           else
             npm publish --provenance --access public
           fi

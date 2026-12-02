@@ -1,4 +1,4 @@
-import { test } from 'testsy';
+import { test } from '@testsy-ai/testsy';
 
 test(
   'clear completed empties the list',

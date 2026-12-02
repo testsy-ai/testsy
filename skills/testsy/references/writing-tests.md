@@ -1,7 +1,7 @@
 # Writing tests
 
 ```ts
-import { test } from 'testsy';
+import { test } from '@testsy-ai/testsy';
 
 test('checkout adds shipping', { tag: '@smoke' }, async ({ page, agent, expect, credential, unique }) => {
   await page.goto('/');

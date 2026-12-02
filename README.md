@@ -3,7 +3,7 @@
 End-to-end tests for web apps that you can write in plain words, keep as code, and run in CI.
 
 ```sh
-npx testsy explore https://shop.example.com "Add the blue desk to the cart and check the total is its price plus $9 shipping"
+npx @testsy-ai/testsy explore https://shop.example.com "Add the blue desk to the cart and check the total is its price plus $9 shipping"
 ```
 
 Testsy runs that for real: an agent plans a checklist from your words, works through the app in Chromium, and an
@@ -11,7 +11,7 @@ independent verifier decides each check from the value and the screen crop it re
 down as a test file in your repo:
 
 ```ts
-import { test } from 'testsy';
+import { test } from '@testsy-ai/testsy';
 
 test('add the blue desk to the cart', async ({ page, agent, expect }) => {
   await page.goto('/');
@@ -35,7 +35,7 @@ recorded on their first passing run and replayed with no model call after that, 
 Needs Node.js 22.14 or later and an OpenAI API key (tests with only exact steps need none).
 
 ```sh
-npm install -D testsy
+npm install -D @testsy-ai/testsy
 npx playwright install chromium
 npx testsy init --url http://localhost:3000
 export OPENAI_API_KEY=sk-...
@@ -107,7 +107,7 @@ and the dollar cap does not apply to it. See [docs/models.md](docs/models.md).
 `explore` and `testsy test` use the Testsy engine, which is also a library:
 
 ```ts
-import { run } from 'testsy';
+import { run } from '@testsy-ai/testsy';
 const { result } = await run(
   { url: 'https://demo.playwright.dev/todomvc', scenario: 'Add the todo Buy milk and check the list shows it with 1 item left' },
   { out: `testsy-runs/${Date.now()}` }, // a new directory for each run

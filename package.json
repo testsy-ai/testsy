@@ -1,5 +1,5 @@
 {
-  "name": "testsy",
+  "name": "@testsy-ai/testsy",
   "version": "0.1.0",
   "description": "Plain-language QA tests for web apps: an AI agent runs them in a real browser and proves each check with the value and the screen it was decided on.",
   "license": "Apache-2.0",

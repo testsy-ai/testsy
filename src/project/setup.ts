@@ -18,7 +18,7 @@ export const packageRoot = () => {
   return null;
 };
 
-const CONFIG = (url: string) => `import { defineConfig } from 'testsy';
+const CONFIG = (url: string) => `import { defineConfig } from '@testsy-ai/testsy';
 
 export default defineConfig({
   // Where relative URLs in tests point.
@@ -27,7 +27,7 @@ export default defineConfig({
   maxCostUsd: 0.5,
 });
 `;
-const EXAMPLE = `import { test } from 'testsy';
+const EXAMPLE = `import { test } from '@testsy-ai/testsy';
 
 // Exact steps (page, expect) cost nothing; agent steps call the model, and agent.act is replayed from
 // .testsy/cache after its first passing run. Write a new test from plain words with:

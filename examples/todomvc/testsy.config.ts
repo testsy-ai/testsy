@@ -1,4 +1,4 @@
-import { defineConfig } from 'testsy';
+import { defineConfig } from '@testsy-ai/testsy';
 
 export default defineConfig({
   // Where relative URLs in tests point.

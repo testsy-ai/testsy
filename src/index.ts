@@ -3,7 +3,7 @@
  * `agent` steps that need judgment, run by `testsy run`. `run` is the engine itself: one test from plain words, planned,
  * acted and verified check by check (what `testsy explore` uses).
  *
- *   import { test } from 'testsy';
+ *   import { test } from '@testsy-ai/testsy';
  *   test('add a todo', async ({ page, agent, expect }) => {
  *     await page.goto('/');
  *     await agent.act('add a todo called Buy milk');

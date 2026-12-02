@@ -337,7 +337,7 @@ export function exportTest(i: ExportInput): ExportResult {
   const needsCredential = body.some((l) => l.includes('credential('));
   const head = pw
     ? [`import { test, expect } from '@playwright/test';`]
-    : [`import { test } from 'testsy';`];
+    : [`import { test } from '@testsy-ai/testsy';`];
   const scenario = i.lock.request.scenario
     .split('\n')
     .map((l) => ' * ' + l)

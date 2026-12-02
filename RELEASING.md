@@ -5,7 +5,7 @@
 3. Commit, then tag and push: `git tag v0.1.1 && git push origin main v0.1.1`.
 4. The `release` workflow runs the checks again, publishes to npm with provenance, and creates the GitHub release.
 
-Publishing uses npm trusted publishing: on npmjs.com the `testsy` package trusts this repository's `release.yml`, so
+Publishing uses npm trusted publishing: on npmjs.com the `@testsy-ai/testsy` package trusts this repository's `release.yml`, so
 no npm token is stored in the repository. A version already on npm is not published again; the workflow still creates
 the GitHub release.
 

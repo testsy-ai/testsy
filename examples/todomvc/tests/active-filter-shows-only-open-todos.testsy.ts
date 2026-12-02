@@ -1,4 +1,4 @@
-import { test } from 'testsy';
+import { test } from '@testsy-ai/testsy';
 
 /**
  * Exported by `testsy explore` from a passed run of:

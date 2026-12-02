@@ -1,4 +1,4 @@
-import { test } from 'testsy';
+import { test } from '@testsy-ai/testsy';
 
 test('agent adds a named todo', async ({ page, agent, expect, unique }) => {
   const name = unique('todo');

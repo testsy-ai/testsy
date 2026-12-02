@@ -133,7 +133,7 @@ test('export: a passed run becomes agent.act with exact steps, expects from capt
       name: 'adds a todo',
       baseURL: app.url,
     });
-    assert.match(ex.code, /import \{ test \} from 'testsy';/);
+    assert.match(ex.code, /import \{ test \} from '@testsy-ai\/testsy';/);
     assert.match(ex.code, /await page\.goto\("\/"\);/);
     assert.match(
       ex.code,
@@ -162,7 +162,7 @@ test('export: a passed run becomes agent.act with exact steps, expects from capt
     // The exported test, minus the drag left to the agent, runs: exact steps first, so no act model call.
     const root = await project({});
     const code = ex.code
-      .replace("from 'testsy'", "from 'TESTSY_API'")
+      .replace("from '@testsy-ai/testsy'", "from 'TESTSY_API'")
       .replace(/\n\n\s+await agent\.act\("[^"]*"\);\n/, '\n');
     await mkdir(join(root, 'tests'), { recursive: true });
     await writeFile(

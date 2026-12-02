@@ -1,7 +1,7 @@
 # Setup
 
 ```sh
-npm install -D testsy
+npm install -D @testsy-ai/testsy
 npx playwright install chromium
 npx testsy init --url http://localhost:3000
 npx testsy doctor
