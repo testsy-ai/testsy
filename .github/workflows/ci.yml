@@ -17,7 +17,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: sudo apt-get install -y ffmpeg
+      - name: Install ffmpeg
+        timeout-minutes: 5
+        run: sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y --no-install-recommends ffmpeg
       - run: npm run check
       - run: npm run build
       - name: Schemas are current
