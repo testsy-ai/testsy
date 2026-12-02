@@ -1,6 +1,6 @@
 name: release
-# Publishes to npm when a version tag is pushed (git tag v0.1.0 && git push origin v0.1.0).
-# Needs the NPM_TOKEN secret (an npm automation token for the testsy package).
+# Publishes to npm when a version tag is pushed (git tag v0.1.1 && git push origin v0.1.1).
+# npm trusted publishing: npm trusts this workflow for the testsy package, so no npm token is stored anywhere.
 on:
   push:
     tags: ['v*']
@@ -18,15 +18,20 @@ jobs:
           node-version: 22
           registry-url: https://registry.npmjs.org
           cache: npm
+      - run: npm install -g npm@^11.5.1
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get install -y ffmpeg
       - name: The tag matches package.json
         run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
       - run: npm run check
-      - run: npm publish --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish to npm (skipped when this version is already there)
+        run: |
+          if npm view "testsy@${GITHUB_REF_NAME#v}" version >/dev/null 2>&1; then
+            echo "testsy@${GITHUB_REF_NAME#v} is already on npm"
+          else
+            npm publish --provenance --access public
+          fi
       - run: gh release create "$GITHUB_REF_NAME" --generate-notes --title "$GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ github.token }}
