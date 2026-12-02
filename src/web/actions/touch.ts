@@ -2,6 +2,7 @@
 import { centreOf } from '../pointer.js';
 import {
   humanDrag,
+  touchPath,
   settleMotion,
   settleScroll,
   multiTouch,
@@ -98,7 +99,19 @@ export const touchActions = {
             ? { steps: 20, stepMs: 16 }
             : { steps: 40, stepMs: 16 };
     if (run.request.recordVideo) await showDrag(run.page!, [from, to], 0);
-    if (run.device.touch) {
+    if (run.device.touch && process.platform !== 'darwin') {
+      // Outside macOS the browser's gesture generator presses and lifts but never moves the finger (no touchmove, no
+      // scroll), so the finger is moved with plain touch events: slower, but the page sees a real swipe.
+      await touchPath(
+        run.page!,
+        [from, to],
+        t.steps,
+        t.stepMs,
+        run.request.recordVideo ? (q) => showAt(run.page!, q.x, q.y, true) : undefined,
+      );
+      if (run.request.recordVideo)
+        await run.page!.evaluate('window.__qaShow&&window.__qaShow.touchUp(150)').catch(() => {});
+    } else if (run.device.touch) {
       // The browser's own touch gesture generator: real finger timing (one CDP event per move waits for a frame and
       // would make every swipe slow), native scrolling with momentum and snap, the same events a phone produces.
       if (run.request.recordVideo) await showAt(run.page!, from.x, from.y, true);
