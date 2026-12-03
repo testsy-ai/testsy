@@ -44,6 +44,56 @@ const TOOL_RULE =
 const JSON_RULE =
   '\nThe supplied response format is responseSchema. Return compact JSON matching it.';
 
+/**
+ * How closely a provider follows a JSON schema, learned from its refusals and kept for the rest of the run: the exact
+ * schema; the schema without size, length and pattern limits (Anthropic's endpoint refuses `maxItems`); `json_object`;
+ * no response format. Below `exact` the full schema is also written into the instructions, and the answer is still
+ * decoded against it.
+ */
+const JSON_MODES = ['exact', 'loose', 'object', 'none'] as const;
+const LIMITS = new Set([
+  'maxItems',
+  'minItems',
+  'maxLength',
+  'minLength',
+  'pattern',
+  'format',
+  'minimum',
+  'maximum',
+  'exclusiveMinimum',
+  'exclusiveMaximum',
+  'multipleOf',
+  'minProperties',
+  'maxProperties',
+  'uniqueItems',
+]);
+/** The schema without the limits some providers refuse. Property names are kept even when they match a limit. */
+export function looseSchema(schema: unknown, names = false): unknown {
+  if (Array.isArray(schema)) return schema.map((s) => looseSchema(s));
+  if (!schema || typeof schema !== 'object') return schema;
+  return Object.fromEntries(
+    Object.entries(schema)
+      .filter(([k]) => names || !LIMITS.has(k))
+      .map(([k, v]) => [
+        k,
+        looseSchema(v, !names && (k === 'properties' || k === '$defs' || k === 'definitions')),
+      ]),
+  );
+}
+/** JSON from a reply that may wrap it in a code fence or a sentence. */
+export function replyJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    const from = text.indexOf('{'),
+      to = text.lastIndexOf('}');
+    if (from < 0 || to <= from)
+      throw Error(`The model's answer was not JSON: ${text.slice(0, 200)}`);
+    return JSON.parse(text.slice(from, to + 1));
+  }
+}
+class FormatRefused extends Error {}
+
 export function toolsAsk(options: ToolsAskOptions): { ask: Ask; usage: () => ToolsUsage } {
   const send = options.fetch ?? fetch;
   const maxRepairs = options.maxRepairs ?? 1;
@@ -59,8 +109,7 @@ export function toolsAsk(options: ToolsAskOptions): { ask: Ask; usage: () => Too
   };
   // A model that refuses a forced tool choice is asked with `auto` from then on; the rule is also in the instructions.
   let toolChoice: 'required' | 'auto' = 'required';
-  // A provider without schema-constrained JSON is asked for plain JSON from then on; the schema is in the input.
-  let strictJson = true;
+  let jsonMode = 0;
 
   async function post(body: Record<string, unknown>): Promise<any> {
     const response = await send(options.baseUrl.replace(/\/+$/, '') + '/chat/completions', {
@@ -78,15 +127,12 @@ export function toolsAsk(options: ToolsAskOptions): { ask: Ask; usage: () => Too
         toolChoice = 'auto';
         return post({ ...body, tool_choice: 'auto' });
       }
-      const format = body.response_format as { type?: string } | undefined;
       if (
         response.status === 400 &&
-        format?.type === 'json_schema' &&
-        /response_format|json_schema/.test(text)
-      ) {
-        strictJson = false;
-        return post({ ...body, response_format: { type: 'json_object' } });
-      }
+        body.response_format &&
+        /response_format|json_schema|json_object|schema/.test(text)
+      )
+        throw new FormatRefused(text);
       throw Error(`Model request failed (HTTP ${response.status}): ${text}`);
     }
     const reply = await response.json();
@@ -117,21 +163,42 @@ export function toolsAsk(options: ToolsAskOptions): { ask: Ask; usage: () => Too
       const prepared = v10OutputRequest(input, purpose);
       const { prior, content } = await modelMessages(prepared.input, images);
       const format: any = prepared.format;
-      const reply = await post({
-        messages: [
-          { role: 'system', content: prompt + JSON_RULE },
-          ...prior,
-          { role: 'user', content },
-        ],
-        response_format:
-          strictJson && format?.type === 'json_schema'
-            ? {
-                type: 'json_schema',
-                json_schema: { name: format.name, schema: format.schema, strict: format.strict },
-              }
-            : { type: 'json_object' },
-      });
-      return prepared.decode(JSON.parse(reply.choices?.[0]?.message?.content ?? ''));
+      const schema = format?.type === 'json_schema';
+      for (;;) {
+        const mode = JSON_MODES[jsonMode];
+        const responseFormat =
+          mode === 'none'
+            ? undefined
+            : schema && mode !== 'object'
+              ? {
+                  type: 'json_schema',
+                  json_schema: {
+                    name: format.name,
+                    schema: mode === 'exact' ? format.schema : looseSchema(format.schema),
+                    strict: format.strict,
+                  },
+                }
+              : { type: 'json_object' };
+        const rule =
+          JSON_RULE +
+          (schema && mode !== 'exact' ? '\nresponseSchema: ' + JSON.stringify(format.schema) : '');
+        try {
+          const reply = await post({
+            messages: [
+              { role: 'system', content: prompt + rule },
+              ...prior,
+              { role: 'user', content },
+            ],
+            ...(responseFormat ? { response_format: responseFormat } : {}),
+          });
+          return prepared.decode(replyJson(reply.choices?.[0]?.message?.content ?? ''));
+        } catch (e) {
+          if (!(e instanceof FormatRefused)) throw e;
+          if (jsonMode >= JSON_MODES.length - 1)
+            throw Error(`Model request failed (HTTP 400): ${e.message}`);
+          jsonMode++;
+        }
+      }
     }
     // The tools carry the schema, so it is not sent a second time inside the input.
     const { responseSchema: _schema, ...rest } = input;

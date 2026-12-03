@@ -163,26 +163,61 @@ test('tools ask: every other call is plain JSON under its own schema', async () 
   assert.deepEqual(body.response_format.json_schema.schema.required, ['gaps']);
 });
 
-test('tools ask: a provider without schema-constrained JSON is asked for plain JSON', async () => {
-  const plain = { choices: [{ message: { role: 'assistant', content: '{"gaps":[]}' } }] };
+const gapsInput = {
+  responseSchema: {
+    type: 'object',
+    properties: { gaps: { type: 'array', items: { type: 'string' }, maxItems: 5 } },
+    required: ['gaps'],
+    additionalProperties: false,
+  },
+};
+const plainReply = (content: string) => ({
+  choices: [{ message: { role: 'assistant', content } }],
+});
+
+test('tools ask: a provider that refuses a schema limit gets the schema without limits, from then on', async () => {
   const { sent, fake } = provider([
-    { status: 400, text: '{"error":{"message":"response_format json_schema is not supported"}}' },
-    plain,
-    plain,
+    {
+      status: 400,
+      text: `{"error":{"message":"response_format.json_schema.schema: For 'array' type, property 'maxItems' is not supported"}}`,
+    },
+    plainReply('{"gaps":[]}'),
+    plainReply('{"gaps":["x"]}'),
   ]);
   const { ask } = client(fake);
-  const input = {
-    responseSchema: {
-      type: 'object',
-      properties: { gaps: { type: 'array', items: { type: 'string' } } },
-      required: ['gaps'],
-      additionalProperties: false,
-    },
+  assert.deepEqual(await ask('p', gapsInput, 'plan-coverage'), { gaps: [] });
+  assert.deepEqual(await ask('p', gapsInput, 'plan-coverage'), { gaps: ['x'] });
+  assert.equal(sent[0].body.response_format.json_schema.schema.properties.gaps.maxItems, 5);
+  for (const later of sent.slice(1)) {
+    const wire = later.body.response_format.json_schema.schema;
+    assert.equal(wire.properties.gaps.maxItems, undefined);
+    assert.deepEqual(wire.required, ['gaps']);
+    assert.match(later.body.messages[0].content, /responseSchema: .*"maxItems":5/);
+  }
+});
+
+test('tools ask: a provider without schema output steps down to json_object, then to no format', async () => {
+  const refused = {
+    status: 400,
+    text: '{"error":{"message":"response_format json_schema is not supported"}}',
   };
-  assert.deepEqual(await ask('p', input, 'plan-coverage'), { gaps: [] });
-  await ask('p', input, 'plan-coverage');
+  const { sent, fake } = provider([refused, refused, plainReply('{"gaps":[]}')]);
+  assert.deepEqual(await client(fake).ask('p', gapsInput, 'plan-coverage'), { gaps: [] });
   assert.deepEqual(
     sent.map((s) => s.body.response_format.type),
-    ['json_schema', 'json_object', 'json_object'],
+    ['json_schema', 'json_schema', 'json_object'],
   );
+  const only = {
+    status: 400,
+    text: `{"error":{"message":"response_format.type: Input should be 'json_schema'"}}`,
+  };
+  const second = provider([
+    refused,
+    refused,
+    only,
+    plainReply('Here it is:\n```json\n{"gaps":["a"]}\n```'),
+  ]);
+  assert.deepEqual(await client(second.fake).ask('p', gapsInput, 'plan-coverage'), { gaps: ['a'] });
+  assert.equal(second.sent[3].body.response_format, undefined);
+  assert.match(second.sent[3].body.messages[0].content, /responseSchema: /);
 });
