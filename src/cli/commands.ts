@@ -14,7 +14,8 @@ import { runV12 } from '../run.js';
 import { recommendMode } from '../warm/core.js';
 import { compileWarmLockV12 as compileWarmLock } from '../warm/lock.js'; // actors in the lock
 import { runModel, budgetPreflight } from '../model/run-model.js';
-import { modelFromEnv } from '../model/select.js';
+import { chooseModel, modelFor } from '../model/select.js';
+import { loadConfig } from '../project/config.js';
 import { openAIRedact } from '../common/redact.js';
 import { PROJECT_COMMANDS, PROJECT_USAGE, cmdRun, isRequestRun } from '../project/cli.js';
 import { ConfigError } from '../project/config.js';
@@ -28,7 +29,7 @@ import {
 } from './auto-policy.js';
 
 export const V12_USAGE = `usage: testsy <command> ...
-  test    <url> <what to test, in plain words> [--out <dir>] [--headed] [--no-video]   one engine run, no test file
+  test    <url> <what to test, in plain words> [--out <dir>] [--model <provider/model>] [--headed] [--no-video]   one engine run, no test file
   run     <request.json> <out-dir> [--headed]
   warm    <request.json> <warm-lock.json> <strict|adaptive|guided> <out-dir>
   prepare <cold-run-dir> <preparation-dir>
@@ -85,7 +86,7 @@ export async function cliRun(args: string[]) {
     out,
     headless: !flags.includes('--headed'),
     signal: v12StopSignal(),
-    ...modelFromEnv(),
+    ...(await cliModel()),
   });
   console.log(JSON.stringify(summary(run), null, 2));
   return run.result.status === 'passed' ? 0 : 1;
@@ -101,7 +102,7 @@ export async function cliWarm(args: string[]) {
     warm: await readJson(lockPath),
     policy: policy as any,
     signal: v12StopSignal(),
-    ...modelFromEnv(),
+    ...(await cliModel()),
   });
   console.log(JSON.stringify(summary(run), null, 2));
   return run.result.status === 'passed' ? 0 : 1;
@@ -247,7 +248,7 @@ export async function cliAuto(args: string[]) {
     const run = await runV12(request, {
       out,
       ...(lock ? { warm: lock, policy: stage === 'guided' ? 'guided' : 'adaptive' } : {}),
-      ...modelFromEnv(),
+      ...(await cliModel()),
     });
     const r = run.result;
     const entry = {
@@ -283,17 +284,36 @@ export async function cliAuto(args: string[]) {
 }
 /** The quick way in: a URL and what to test, in plain words; everything else takes the request's defaults. */
 /** The arguments of `test`: a URL, the words of the test, and the flags, in any order. Null when the URL or the words are missing. */
+/** The model for request runs: --model or TESTSY_MODEL, then the `model` of a testsy.config.ts in the current folder. */
+async function cliModel() {
+  const config = await loadConfig(process.cwd()).catch(() => null);
+  return modelFor(chooseModel({ config: config?.model, baseURL: config?.modelBaseURL }));
+}
+
 export function parseTestArgs(
   args: string[],
   now = new Date(),
-): { url: string; scenario: string; out: string; headed: boolean; video: boolean } | null {
-  const outAt = args.indexOf('--out');
+): {
+  url: string;
+  scenario: string;
+  out: string;
+  headed: boolean;
+  video: boolean;
+  model?: string;
+} | null {
+  const outAt = args.indexOf('--out'),
+    modelAt = args.indexOf('--model');
   if (outAt >= 0 && !args[outAt + 1]) return null;
-  const skip = new Set(outAt >= 0 ? [outAt, outAt + 1] : []);
+  if (modelAt >= 0 && !args[modelAt + 1]) return null;
+  const skip = new Set([
+    ...(outAt >= 0 ? [outAt, outAt + 1] : []),
+    ...(modelAt >= 0 ? [modelAt, modelAt + 1] : []),
+  ]);
   const words = args.filter((a, i) => !skip.has(i) && a !== '--headed' && a !== '--no-video');
   const [url, ...scenario] = words;
   if (!url || !scenario.length) return null;
   return {
+    ...(modelAt >= 0 ? { model: args[modelAt + 1] } : {}),
     url,
     scenario: scenario.join(' '),
     out:
@@ -306,6 +326,7 @@ export async function cliTest(args: string[]) {
   const parsed = parseTestArgs(args);
   if (!parsed) throw Error(V12_USAGE);
   const { url, scenario, out } = parsed;
+  if (parsed.model) process.env.TESTSY_MODEL = parsed.model;
   await mkdir(resolve(out, '..'), { recursive: true });
   console.log('Budget:', JSON.stringify(budgetPreflight()));
   const run = await runV12(
@@ -314,7 +335,7 @@ export async function cliTest(args: string[]) {
       scenario,
       ...(parsed.video ? {} : { recordVideo: false }),
     },
-    { out, headless: !parsed.headed, signal: v12StopSignal(), ...modelFromEnv() },
+    { out, headless: !parsed.headed, signal: v12StopSignal(), ...(await cliModel()) },
   );
   console.log(JSON.stringify(summary(run), null, 2));
   return run.result.status === 'passed' ? 0 : 1;

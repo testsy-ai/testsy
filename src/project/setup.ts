@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { chooseModel } from '../model/select.js';
 import { loadConfig } from './config.js';
 import { collectTests, findTestFiles } from './load.js';
 
@@ -114,20 +115,33 @@ export async function doctor(root: string, env = process.env): Promise<Check[]> 
     detail: ff.status === 0 ? ff.stdout.split('\n')[0] : 'not found',
     fix: 'Install ffmpeg, or explore with --no-video',
   });
-  const tools = env.QA_MODEL_PROTOCOL === 'tools';
-  const modelOk = tools ? !!(env.QA_MODEL_BASE_URL && env.QA_MODEL) : !!env.OPENAI_API_KEY;
-  checks.push({
-    name: 'Model',
-    ok: modelOk,
-    detail: tools
-      ? `${env.QA_MODEL ?? '?'} at ${env.QA_MODEL_BASE_URL ?? '?'} (experimental)`
-      : env.OPENAI_API_KEY
-        ? `gpt-6-luna (OpenAI, ${env.QA_SERVICE_TIER === 'fast' ? 'fast' : 'standard'} tier)`
-        : 'no key',
-    fix: tools
-      ? 'Set QA_MODEL_BASE_URL and QA_MODEL'
-      : 'Set OPENAI_API_KEY (tests with only exact steps need no model)',
-  });
+  const cfg = await loadConfig(root).catch(() => null);
+  try {
+    const m = chooseModel({ config: cfg?.model, baseURL: cfg?.modelBaseURL }, env);
+    const key = m.keyVar ? !!env[m.keyVar]?.trim() : true;
+    const keyNeeded = m.keyVar && m.provider !== 'compatible';
+    checks.push({
+      name: 'Model',
+      ok: key || !keyNeeded,
+      detail: [
+        `${m.name} (${m.source === 'default' ? 'default' : 'from ' + m.source})`,
+        m.keyVar ? `${m.keyVar} ${key ? 'set' : 'not set'}` : 'no key needed',
+        m.client === 'built-in'
+          ? `${env.QA_SERVICE_TIER === 'fast' ? 'fast' : 'standard'} tier`
+          : m.baseUrl!,
+        m.caching === 'provider-dependent' ? 'caching: provider' : 'prompt caching on',
+        m.priced ? 'dollar cap applies' : 'dollar cap not applied (call cap only)',
+      ].join(' · '),
+      fix: `Set ${m.keyVar ?? 'the key'} (tests with only exact steps need no model)`,
+    });
+  } catch (e) {
+    checks.push({
+      name: 'Model',
+      ok: false,
+      detail: (e as Error).message,
+      fix: 'See npx testsy guide models',
+    });
+  }
   try {
     const c = await loadConfig(root);
     checks.push({

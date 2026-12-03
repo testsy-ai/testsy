@@ -3,7 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { exportTest, keptSteps, locatorCode, valueChecks } from '../src/project/codegen.js';
+import {
+  checkTimeout,
+  exportTest,
+  keptSteps,
+  locatorCode,
+  valueChecks,
+} from '../src/project/codegen.js';
 import { resolveConfig } from '../src/project/config.js';
 import { collectTests, findTestFiles } from '../src/project/load.js';
 import { runTests } from '../src/project/runner.js';
@@ -318,4 +324,36 @@ test('export: more detours from live runs are left out', () => {
     ['f1', 'f2'],
     'a double click is not an attempt',
   );
+  // Two unlabelled checkboxes in one form look alike except for their place: ticking one and unticking the other
+  // is not a toggle set back (the-internet.herokuapp.com/checkboxes, found by the model benchmark).
+  const first = sig({
+    tag: 'input',
+    role: 'checkbox',
+    structureKey: 'input|checkbox||form#checkboxes|',
+    ordinal: 0,
+  });
+  const second = { ...first, ordinal: 1, anchor: { key: 'k', index: 1 } };
+  assert.deepEqual(
+    ids([act('g1', first), act('g2', second)]),
+    ['g1', 'g2'],
+    'two look-alike checkboxes',
+  );
+  assert.deepEqual(
+    ids([act('h1', second), act('h2', second)]),
+    [],
+    'the same checkbox ticked and unticked',
+  );
+});
+
+test('export: a check of a value that came late waits for it (a spinner, then the result)', () => {
+  const trace = [
+    { id: 'a0', op: 'navigate', at: '2026-12-03T03:32:45.000Z' },
+    { id: 'a1', op: 'act', at: '2026-12-03T03:32:48.000Z' },
+  ];
+  // the-internet dynamic loading: Hello World! read 7.5 s after clicking Start (found by the model benchmark).
+  assert.equal(checkTimeout({ at: '2026-12-03T03:32:55.500Z' }, trace), 12000);
+  assert.equal(checkTimeout({ at: '2026-12-03T03:32:50.000Z' }, trace), undefined);
+  assert.equal(checkTimeout({ at: '2026-12-03T03:34:48.000Z' }, trace), 30000);
+  assert.equal(checkTimeout({ at: '2026-12-03T03:32:46.000Z' }, trace), undefined);
+  assert.equal(checkTimeout({}, trace), undefined);
 });

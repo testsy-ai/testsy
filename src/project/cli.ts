@@ -18,10 +18,10 @@ import type { CacheMode } from './cache.js';
 export const PROJECT_USAGE = `Project commands:
   init     [--url <baseURL>]                       config, example test, agent skill, AGENTS.md pointer
   run      [files...] [--grep <re>] [--tag <t>] [--headed] [--retries <n>] [--workers <n>] [--reporter list,junit,markdown,json,dot]
-           [--no-cache] [--strict-cache] [--no-heal] [--last-failed]
+           [--no-cache] [--strict-cache] [--no-heal] [--last-failed] [--model <provider/model>]
   list     [files...] [--grep <re>] [--tag <t>]    the tests run would run
   explore  <url> "<what to test>" [--name <n>] [--file <path>] [--format testsy|playwright] [--headed] [--force]
-           [--no-export] [--no-verify] | --from <run dir>         run it from plain words, export the passed run as a test file
+           [--no-export] [--no-verify] [--model <provider/model>] | --from <run dir>         run it from plain words, export the passed run as a test file
   doctor                                           check Node, browser, ffmpeg, model, config, tests, app
   guide    [topic]                                 the agent skill and its references (setup, writing-tests, explore,
                                                    running, ci, debugging, models)
@@ -32,7 +32,17 @@ export const worst = (codes: ExitClass[]) =>
   codes.reduce<ExitClass>((a, b) => (ORDER.indexOf(b) > ORDER.indexOf(a) ? b : a), 0);
 
 async function select(args: string[]) {
-  const p = parseArgs(args, ['grep', 'grep-invert', 'tag', 'reporter', 'retries', 'workers']);
+  const p = parseArgs(args, [
+    'grep',
+    'grep-invert',
+    'tag',
+    'reporter',
+    'retries',
+    'workers',
+    'model',
+  ]);
+  // --model wins over TESTSY_MODEL and the config's model (src/model/select.ts reads TESTSY_MODEL first).
+  if (one(p, 'model')) process.env.TESTSY_MODEL = one(p, 'model');
   const config = await loadConfig();
   let only: string[] | undefined;
   if (p.flags.has('last-failed')) {
@@ -102,7 +112,8 @@ export async function cmdList(args: string[]): Promise<number> {
 }
 
 export async function cmdExplore(args: string[], signal?: AbortSignal): Promise<number> {
-  const p = parseArgs(args, ['name', 'file', 'format', 'from']);
+  const p = parseArgs(args, ['name', 'file', 'format', 'from', 'model']);
+  if (one(p, 'model')) process.env.TESTSY_MODEL = one(p, 'model');
   const config = await loadConfig();
   const format = (one(p, 'format') ?? 'testsy') as 'testsy' | 'playwright';
   if (!['testsy', 'playwright'].includes(format))

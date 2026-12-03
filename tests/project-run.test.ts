@@ -118,3 +118,20 @@ test('project run: record, replay with no model call, strict cache, failures, he
     await app.close();
   }
 });
+
+test('project run: a test with code and a url option opens the url first', async () => {
+  const app = await serveTodo();
+  try {
+    const root = await project({
+      'tests/start.testsy.ts': `import { test } from 'TESTSY_API';
+test('starts at its url', { url: '/' }, async ({ page, expect }) => {
+  await expect(page).toHaveTitle('Todos');
+});`,
+    });
+    const config = resolveConfig({ baseURL: app.url }, root, null, {});
+    const [r] = await runTests(await collectTests(findTestFiles(config.testDir), root), config, {});
+    assert.equal(r.status, 'passed', r.error);
+  } finally {
+    await app.close();
+  }
+});

@@ -86,7 +86,7 @@ export function classify(e: unknown): { code: string; exit: ExitClass } {
   const s = String(e);
   if (e instanceof AgentError) return { code: e.code, exit: 1 };
   if (e instanceof ExpectError) return { code: 'EXPECT_FAILED', exit: 1 };
-  if (/OPENAI_API_KEY missing|QA_MODEL_PROTOCOL|needs QA_MODEL/.test(s))
+  if (/API_KEY missing|QA_MODEL_PROTOCOL|needs QA_MODEL|Model setting/.test(s))
     return { code: 'MODEL_NOT_CONFIGURED', exit: 2 };
   if (/budget would be exceeded|call limit|Run budget/i.test(s))
     return { code: 'BUDGET_EXCEEDED', exit: 2 };
@@ -200,6 +200,8 @@ async function runOne(
       : {}),
   });
   context.setDefaultTimeout(c.actionTimeout);
+  // Loading a page takes longer than finding an element: navigations keep Playwright's own 30 s floor.
+  context.setDefaultNavigationTimeout(Math.max(30000, c.actionTimeout));
   const page = await context.newPage();
   const steps: StepLog[] = [];
   const controller = new AbortController();
@@ -211,7 +213,7 @@ async function runOne(
   };
   const lazy: ModelHandle = {
     ask: (...a) =>
-      (model ??= o.ask ? scriptedModel(o.ask) : projectModel(out, caps, controller.signal)).ask(
+      (model ??= o.ask ? scriptedModel(o.ask) : projectModel(out, caps, controller.signal, c)).ask(
         ...a,
       ),
     usage: () => model?.usage() ?? { calls: 0, costUsd: 0 },
@@ -263,7 +265,11 @@ async function runOne(
     await Promise.race([
       runWithChecks(
         () => cache.confirm(),
-        async () => t.fn(ctx),
+        async () => {
+          // A test with a `url` starts there, as a plain-words test does; relative to baseURL when it starts with `/`.
+          if (t.options.url) await page.goto(t.options.url);
+          return t.fn(ctx);
+        },
       ),
       new Promise((_, no) => {
         timer = setTimeout(

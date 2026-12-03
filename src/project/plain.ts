@@ -14,7 +14,7 @@ import { runV12 } from '../run.js';
 import { compileWarmLockV12 } from '../warm/lock.js';
 import { recommendMode } from '../warm/core.js';
 import { runModel } from '../model/run-model.js';
-import { modelFromEnv } from '../model/select.js';
+import { chooseModel, modelFor } from '../model/select.js';
 import { openAIRedact } from '../common/redact.js';
 import {
   afterStage,
@@ -177,7 +177,12 @@ export async function runPlain(
       headless: !o.headed && c.headless,
       ...(lock ? { warm: lock, policy: stage === 'guided' ? 'guided' : 'adaptive' } : {}),
       ...(o.signal ? { signal: o.signal } : {}),
-      ...(o.ask ? { ask: o.ask, usage: () => ({ calls: 0 }) } : (modelFromEnv() ?? {})),
+      ...(o.ask
+        ? { ask: o.ask, usage: () => ({ calls: 0 }) }
+        : (modelFor(chooseModel({ config: c.model, baseURL: c.modelBaseURL }), process.env, {
+            capUsd: t.options.maxCostUsd ?? c.maxCostUsd ?? 1,
+            ...(o.signal ? { signal: o.signal } : {}),
+          }) ?? {})),
     });
     const r: any = run.result;
     last = { r, runDir, stage };

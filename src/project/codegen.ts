@@ -29,12 +29,15 @@ const NO_EFFECT =
   /no (observed|visible) effect|had no effect|none-observed|did not (change|work|toggle)|nothing (changed|happened)/i;
 const UNDO = /\b(restore|undo|revert|back to)\b/i;
 const TOGGLES = new Set(['checkbox', 'switch', 'radio']);
+/** Which one of several look-alike elements (two unlabelled checkboxes in one form) a target is. */
+const place = (t: any) => t?.anchor?.index ?? t?.ordinal ?? 0;
 const sameTarget = (a: any, b: any) =>
   !!a.target &&
   !!b.target &&
   a.target.structureKey === b.target.structureKey &&
   a.target.name === b.target.name &&
-  a.target.text === b.target.text;
+  a.target.text === b.target.text &&
+  place(a.target) === place(b.target);
 
 /**
  * The steps worth keeping: the run's exploration is left out, meaning steps it saw do nothing, a toggle it undid
@@ -98,9 +101,13 @@ export function keptSteps(
       !TOGGLES.has(s.target?.role)
     )
       return;
-    const key = [s.requirements?.[0], s.target.structureKey, s.target.name, s.target.text].join(
-      '\u0000',
-    );
+    const key = [
+      s.requirements?.[0],
+      s.target.structureKey,
+      s.target.name,
+      s.target.text,
+      place(s.target),
+    ].join('\u0000');
     toggles.set(key, [...(toggles.get(key) ?? []), n]);
   });
   for (const ns of toggles.values())
@@ -244,6 +251,20 @@ function relativeUrl(url: string, baseURL?: string) {
   return url.startsWith(b + '/') || url === b ? url.slice(b.length) || '/' : url;
 }
 
+/**
+ * How long an exported check may wait for its value: the cold run read it this long after the action before it (a
+ * page that shows a spinner, then the result). Gaps under 4 s fit the usual expect timeout and add nothing; the gap
+ * includes the model's own time, so it errs long, which only costs time when the check really fails.
+ */
+export function checkTimeout(capture: any, trace: any[]): number | undefined {
+  const at = Date.parse(capture?.at ?? '');
+  if (Number.isNaN(at)) return undefined;
+  const before = trace.filter((t) => t.op === 'act' && Date.parse(t.at) < at).at(-1);
+  if (!before) return undefined;
+  const gap = at - Date.parse(before.at);
+  return gap > 4000 ? Math.min(30000, Math.ceil((gap * 1.5) / 1000) * 1000) : undefined;
+}
+
 export function exportTest(i: ExportInput): ExportResult {
   const pw = i.format === 'playwright';
   const obligations = new Map<string, any>(i.lock.contract.obligations.map((o: any) => [o.id, o]));
@@ -313,8 +334,11 @@ export function exportTest(i: ExportInput): ExportResult {
       (s.sourceCaptureIds ?? []).map((id: string) => captureById.get(id)).find(Boolean);
     const checks =
       s.kind === 'capture' && c?.value ? valueChecks(String(c.value), s.targets ?? []) : [];
+    const wait = checks.length ? checkTimeout(c, i.trace) : undefined;
     for (const [t, v] of checks)
-      say(`await expect(${locatorCode(t)}).toContainText(${q(v)}); // ${s.name}`);
+      say(
+        `await expect(${locatorCode(t)}).toContainText(${q(v)}${wait ? `, { timeout: ${wait} }` : ''}); // ${s.name}`,
+      );
     if (!checks.length && !pw)
       say(`// ${s.name}: read from the screen (${s.subject}, ${s.property}); checked below`);
     for (const r of s.requirements)

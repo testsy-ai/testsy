@@ -95,6 +95,7 @@ test('tools run: the environment chooses the client, and the built-in one stays 
   const client = modelFromEnv(env)!;
   assert.deepEqual(client.usage(), {
     protocol: 'tools',
+    provider: 'compatible',
     model: 'any-model',
     tools: 'split',
     calls: 0,

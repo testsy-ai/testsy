@@ -26,7 +26,10 @@ export interface TestContext {
 }
 
 export interface TestOptions extends RequestOptions {
-  /** Where a plain-words test starts (default: the config's baseURL); relative to baseURL when it starts with `/`. */
+  /**
+   * Where the test starts: a plain-words test begins there (default: the config's baseURL), and a test with code opens
+   * it before its first step. Relative to baseURL when it starts with `/`.
+   */
   url?: string;
   /** Tags for `--tag`, such as `@smoke`. */
   tag?: string | string[];

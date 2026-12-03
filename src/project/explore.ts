@@ -11,7 +11,7 @@ import type { Ask } from '../model/ask.js';
 import { runV12 } from '../run.js';
 import { compileWarmLockV12 as compileWarmLock } from '../warm/lock.js';
 import { runModel } from '../model/run-model.js';
-import { modelFromEnv } from '../model/select.js';
+import { chooseModel, modelFor } from '../model/select.js';
 import { openAIRedact } from '../common/redact.js';
 import { exportTest } from './codegen.js';
 import type { ResolvedConfig } from './config.js';
@@ -89,7 +89,12 @@ export async function explore(
       out: runDir,
       headless: !o.headed,
       ...(o.signal ? { signal: o.signal } : {}),
-      ...(o.ask ? { ask: o.ask, usage: () => ({ calls: 0 }) } : (modelFromEnv() ?? {})),
+      ...(o.ask
+        ? { ask: o.ask, usage: () => ({ calls: 0 }) }
+        : (modelFor(chooseModel({ config: c.model, baseURL: c.modelBaseURL }), process.env, {
+            capUsd: c.maxCostUsd ?? 1,
+            ...(o.signal ? { signal: o.signal } : {}),
+          }) ?? {})),
     },
   );
   const r: any = run.result;

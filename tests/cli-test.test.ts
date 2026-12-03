@@ -30,4 +30,15 @@ test('cli test: a missing URL, missing words or a dangling --out is a usage erro
   assert.equal(parseTestArgs(['https://a.test'], now), null);
   assert.equal(parseTestArgs(['https://a.test', '--out', 'runs/x'], now), null);
   assert.equal(parseTestArgs(['https://a.test', 'words', '--out'], now), null);
+  assert.equal(parseTestArgs(['https://a.test', 'words', '--model'], now), null);
+  assert.deepEqual(
+    parseTestArgs(['https://a.test', '--model', 'anthropic/claude-haiku-5-5', 'Add', 'a todo'], now)
+      ?.model,
+    'anthropic/claude-haiku-5-5',
+  );
+  assert.equal(
+    parseTestArgs(['https://a.test', '--model', 'anthropic/claude-haiku-5-5', 'Add', 'a todo'], now)
+      ?.scenario,
+    'Add a todo',
+  );
 });

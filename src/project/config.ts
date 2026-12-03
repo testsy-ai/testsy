@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import type { CacheMode } from './cache.js';
 import type { RequestOptions } from './request-options.js';
 import { loadModule } from './load.js';
+import { chooseModel } from '../model/select.js';
 
 export interface TestsyConfig extends RequestOptions {
   /** Where relative URLs in tests (`page.goto('/cart')`) point, such as http://localhost:3000. */
@@ -24,7 +25,10 @@ export interface TestsyConfig extends RequestOptions {
   timeout?: number;
   /** Milliseconds an `expect` waits (default 5000). */
   expectTimeout?: number;
-  /** Milliseconds a Playwright action waits for its element (default 10000); written steps that time out heal sooner. */
+  /**
+   * Milliseconds a Playwright action waits for its element (default 10000); written steps that time out heal sooner.
+   * Page loads wait at least 30 s.
+   */
   actionTimeout?: number;
   /** Retries for a failed test (default 0; 1 when CI is set). */
   retries?: number;
@@ -36,6 +40,13 @@ export interface TestsyConfig extends RequestOptions {
   heal?: boolean;
   /** Record a video of each test: off (default), on, or only for failed tests. */
   video?: 'off' | 'on' | 'retain-on-failure';
+  /**
+   * The model for agent steps and plain-words tests, as `provider/model` (default `openai/gpt-6-luna`), for example
+   * `anthropic/claude-haiku-5-5`. `--model` and TESTSY_MODEL override it. See docs/models.md.
+   */
+  model?: string;
+  /** The API root for a `compatible/` model (or an Ollama server that is not on localhost). */
+  modelBaseURL?: string;
 }
 
 export type ResolvedConfig = Required<
@@ -79,6 +90,8 @@ const KEYS = [
   'credentials',
   'uploads',
   'vision',
+  'model',
+  'modelBaseURL',
 ];
 export const CONFIG_FILES = [
   'testsy.config.ts',
@@ -126,6 +139,13 @@ export function resolveConfig(
   if (raw.baseURL) {
     if (!/^https?:\/\/[^/]/.test(raw.baseURL))
       throw new ConfigError(`baseURL "${raw.baseURL}" is not a URL (include http:// or https://)`);
+  }
+  try {
+    chooseModel({ config: raw.model, baseURL: raw.modelBaseURL }, env);
+  } catch (e) {
+    throw new ConfigError(
+      `${file ?? 'config'}: ${(e as Error).message.replace(/^Model setting: /, '')}`,
+    );
   }
   const ci = !!env.CI && env.CI !== 'false';
   return {

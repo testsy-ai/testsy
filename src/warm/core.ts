@@ -200,11 +200,13 @@ export async function compileWarmLock(coldOut: string, ask: Ask): Promise<WarmLo
       events.push({ order: viewIndex.get(c.observation) ?? 0, seq: i, kind: 'vcapture', value: c });
       continue;
     }
-    if (c.source === 'screenshot' || !c.targets) {
+    if (c.source === 'screenshot' || !c.targets?.length) {
       skipped.push({
         id: c.id,
         reason:
-          'vision-transcribed capture without a replay anchor; warm finish will request fresh evidence',
+          c.source === 'screenshot'
+            ? 'vision-transcribed capture without a replay anchor; warm finish will request fresh evidence'
+            : 'capture without element targets; warm finish will request fresh evidence',
       });
       continue;
     }

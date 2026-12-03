@@ -92,15 +92,16 @@ checked before each call, and each result reports what it spent.
 
 ## Models
 
-The default is OpenAI's `gpt-6-luna` through `OPENAI_API_KEY`, the model Testsy is tuned on. Any OpenAI-compatible
-provider with tool calling (OpenRouter, a gateway, a local server) can be used instead:
+The default is OpenAI's `gpt-6-luna` through `OPENAI_API_KEY`, the model Testsy is tuned on. To use another, name it
+as `provider/model` in the config (or with `--model`, or `TESTSY_MODEL`):
 
-```sh
-export QA_MODEL_PROTOCOL=tools QA_MODEL_BASE_URL=https://openrouter.ai/api/v1 QA_MODEL=<model> QA_MODEL_API_KEY=<key>
+```ts
+export default defineConfig({ model: 'anthropic/claude-haiku-5-5' }); // ANTHROPIC_API_KEY
 ```
 
-**Experimental:** this path is tested against a scripted provider only; no other model has been measured on it yet,
-and the dollar cap does not apply to it. See [docs/models.md](docs/models.md).
+Providers: `openai`, `anthropic` (native, with prompt caching), `openrouter`, `ollama` and `compatible` (any
+OpenAI-compatible API). `npx testsy doctor` shows the model a run will use and whether its key is set. Caching decides
+most of what a run costs; see [docs/models.md](docs/models.md).
 
 ## The engine
 
