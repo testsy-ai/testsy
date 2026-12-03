@@ -18,6 +18,7 @@ export const compactReceipt = (r: any, full: boolean) => {
   if (r.urlAfter && (r.navigated || r.newTab || full)) out.urlAfter = pathOf(r.urlAfter);
   if (r.input?.committed) out.committed = true;
   if (r.input?.via) out.uploaded = r.input.files + ' file(s) via ' + r.input.via;
+  if (r.input?.scroll) out.scroll = r.input.scroll; // where a scroll landed: top, range (px), at (fraction)
   if (r.retry)
     out.retry = {
       trigger: r.retry.trigger,

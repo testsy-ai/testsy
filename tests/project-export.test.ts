@@ -181,6 +181,7 @@ test('export: a passed run becomes agent.act with exact steps, expects from capt
     const config = resolveConfig({ baseURL: app.url }, root, null, {});
     const m = todoModel();
     const [r] = await runTests(await collectTests(findTestFiles(config.testDir), root), config, {
+      actLoop: 'snapshot',
       ask: m.ask,
     });
     assert.equal(r.status, 'passed', r.error);

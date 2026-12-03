@@ -57,6 +57,9 @@ export interface RunBasics {
     policy?: 'strict' | 'adaptive' | 'guided';
     signal?: AbortSignal;
     fetch?: typeof fetch;
+    attach?: { context: import('playwright').BrowserContext; page: import('playwright').Page };
+    /** Sign-in accounts given in memory: the controller sees name and username, types the password with fill_credential. */
+    secrets?: { name: string; username: string; password: string }[];
   };
   request: V12Request;
   warm: V12WarmLock | undefined;
@@ -207,6 +210,10 @@ export interface Verdicts {
   auditSession: RunAudit;
   earlyRemaining: number;
   earlyAudit: Promise<void> | null;
+  /** act mode: the goal checks before a finish was accepted (src/engine/act-check.ts). */
+  actChecks: { at: string; observation: string; reached: boolean; reason: string }[];
+  /** act mode: the step asked to stop without having seen the page; vision stays on for the rest of the step. */
+  actLook: boolean;
   earlyTried: Map<string, string>;
   earlyStats: {
     batches: number;
@@ -310,6 +317,8 @@ export interface TurnContext {
     | 'always'
     | 'canvas-dominant or near-empty page'
     | 'stalled: no progress, failed search or failed dispatch'
+    | 'the step asked to stop without having seen the page'
+    | 'the controller asked to see the page'
     | null;
   includeImage: boolean;
   input: any;

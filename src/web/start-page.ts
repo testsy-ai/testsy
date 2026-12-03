@@ -99,7 +99,10 @@ export const openStartPage = async (
   run.page!.on('requestfailed', onNavFail);
   run.navigatingSince = Date.now();
   try {
-    resp = await run.page!.goto(run.request.url, { waitUntil: 'domcontentloaded' });
+    // Attached to a test's page (agent.act): the step starts where the test is, so nothing is loaded.
+    resp = run.options.attach
+      ? null
+      : await run.page!.goto(run.request.url, { waitUntil: 'domcontentloaded' });
   } catch (e) {
     if (!/Timeout|net::ERR_/i.test(String(e))) throw e;
     // One more try after a network failure; a failed proxy tunnel gets several, spaced out, always through the same proxy.

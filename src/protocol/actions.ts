@@ -65,6 +65,11 @@ const dragTarget = z.union([
     .strict(),
 ]);
 
+/** What an upload sends: a supplied file's index (f# in suppliedFiles), or a download id (d0) the run saved. */
+const uploadFile = z.union([
+  z.number().int().min(0).max(99),
+  z.string().regex(/^d[0-9]{1,3}$/, 'a download id such as d0'),
+]);
 export const browserActionSchema = z.discriminatedUnion('type', [
   // count 2 = double-click (double-tap), 3 = triple-click; button right = context menu (a long press on touch);
   // modifiers are held during the click (Shift to extend a selection, ControlOrMeta to add to it).
@@ -100,6 +105,8 @@ export const browserActionSchema = z.discriminatedUnion('type', [
       ref: ref.nullable(),
       direction: z.enum(['down', 'up']),
       container: ref.nullable().optional(),
+      // Jump to this fraction of the scroll range (0 top, 1 end), as dragging the scrollbar does.
+      to: z.number().min(0).max(1).nullable().optional(),
     })
     .strict(),
   z.object({ type: z.literal('back') }).strict(),
@@ -109,8 +116,9 @@ export const browserActionSchema = z.discriminatedUnion('type', [
     .object({
       type: z.literal('upload'),
       ref: ref.nullable(),
-      file: z.number().int().min(0).max(99),
-      files: z.array(z.number().int().min(0).max(99)).max(10).optional(),
+      // A supplied file's index, or a download id (d0) to upload a file this run downloaded.
+      file: uploadFile,
+      files: z.array(uploadFile).max(10).optional(),
     })
     .strict(),
   // Open a downloaded file (d#) or a supplied/library file (f#) in an engine file-viewer tab: facts, rows, text, pages, frames.

@@ -1,4 +1,5 @@
 /** Actions at a point or along a path: click at, hover at, drag, wheel, scroll, press and hold. */
+import { type ElementHandle } from 'playwright';
 import { centreOf, dragPlan } from '../pointer.js';
 import { touchHold, humanDrag, settleMotion, pressHold } from '../browser/device.js';
 import { resolveRef } from '../browser/observe.js';
@@ -7,16 +8,47 @@ import { type ActionHandlers } from './types.js';
 
 export const pointingActions = {
   scroll: async (run, action, el) => {
-    const dy = (action.direction === 'down' ? 1 : -1) * Math.round(run.viewport.height * 0.85);
-    if (action.container) {
-      const c = await resolveRef(run.page!, action.container);
-      await c.evaluate((n: any, dy: number) => {
-        n.scrollBy({ top: dy, behavior: 'instant' });
-      }, dy);
-      await c.dispose();
-    } else if (el) {
+    // One screenful of the page, or of the container itself; `to` jumps to a fraction of the range, as dragging the
+    // scrollbar does (a windowed list thousands of rows long is reached in a few jumps, not hundreds of screenfuls).
+    // The receipt says where the scroll landed, so the next jump can be aimed.
+    const sign = action.direction === 'down' ? 1 : -1;
+    const to = action.to ?? null;
+    const arg: [number | null, number] = [to, sign];
+    // Runs in the page on the scrolling element; a string body, so no bundler helper is wrapped into it.
+    const position = new Function(
+      'n',
+      'arg',
+      // The nearest box that scrolls, from the given element up (a row's ref names the list it sits in).
+      'var to=arg[0],sign=arg[1];var se=document.scrollingElement||document.documentElement;' +
+        'while(n&&n!==se&&!(n.scrollHeight>n.clientHeight+1&&/auto|scroll|overlay/.test(getComputedStyle(n).overflowY)))n=n.parentElement;' +
+        'if(!n)n=se;var range=Math.max(0,n.scrollHeight-n.clientHeight);' +
+        "if(to!==null)n.scrollTo({top:Math.round(to*range),behavior:'instant'});" +
+        "else n.scrollBy({top:sign*Math.round(n.clientHeight*0.85),behavior:'instant'});" +
+        'var top=n===document.scrollingElement?window.scrollY:n.scrollTop;' +
+        'return {top:Math.round(top),range:range,at:range?Math.round(top/range*1000)/1000:0};',
+    ) as (n: Element, arg: [number | null, number]) => { top: number; range: number; at: number };
+    if (action.container || (el && to !== null)) {
+      const c = action.container ? await resolveRef(run.page!, action.container) : el!;
+      const scroll = await (c as ElementHandle<Element>).evaluate(position, arg).catch(() => null);
+      if (c !== el) await c.dispose();
+      await run.page!.waitForTimeout(200);
+      return scroll ? { scroll } : undefined;
+    }
+    if (el && to === null) {
       await smoothCentre(run.page!, el);
-    } else await glide(run.page!, dy);
+      await run.page!.waitForTimeout(200);
+      return;
+    }
+    if (to !== null) {
+      const root = (
+        await run.page!.evaluateHandle(() => document.scrollingElement as Element)
+      ).asElement() as ElementHandle<Element> | null;
+      const scroll = root ? await root.evaluate(position, arg).catch(() => null) : null;
+      await root?.dispose();
+      await run.page!.waitForTimeout(200);
+      return scroll ? { scroll } : undefined;
+    }
+    await glide(run.page!, sign * Math.round(run.viewport.height * 0.85));
     await run.page!.waitForTimeout(200);
     return;
   },

@@ -44,7 +44,7 @@ test('project run: record, replay with no model call, strict cache, failures, he
 
     // First run: the agent acts live (3 act calls: fill, press, done) and the passing test records the step.
     const m1 = todoModel();
-    const r1 = await runTests(tests, config, { ask: m1.ask });
+    const r1 = await runTests(tests, config, { actLoop: 'snapshot', ask: m1.ask });
     const [add, wrong, heal] = r1;
     assert.equal(add.status, 'passed', add.error);
     assert.equal(
@@ -79,7 +79,7 @@ test('project run: record, replay with no model call, strict cache, failures, he
 
     // Second run: the recording replays; the only model call is the assert.
     const m2 = todoModel();
-    const r2 = await runTests(tests.slice(0, 1), config, { ask: m2.ask });
+    const r2 = await runTests(tests.slice(0, 1), config, { actLoop: 'snapshot', ask: m2.ask });
     assert.equal(r2[0].status, 'passed', r2[0].error);
     assert.equal(r2[0].steps.find((s) => s.kind === 'act')!.how, 'replay');
     assert.deepEqual(m2.calls, { 'agent-assert': 1 });
@@ -88,11 +88,16 @@ test('project run: record, replay with no model call, strict cache, failures, he
     // Read-only replays but never records; strict cache with no recording fails instead of calling the model.
     const m3 = todoModel();
     const other = resolveConfig({ baseURL: app.url, cacheDir: '.other-cache' }, root, null, {});
-    const r3 = await runTests(tests.slice(0, 1), other, { ask: m3.ask, strictCache: true });
+    const r3 = await runTests(tests.slice(0, 1), other, {
+      actLoop: 'snapshot',
+      ask: m3.ask,
+      strictCache: true,
+    });
     assert.equal(r3[0].status, 'failed');
     assert.equal(r3[0].code, 'REPLAY_STALE');
     assert.equal(m3.calls['agent-act'], undefined);
     const r4 = await runTests(tests.slice(0, 1), other, {
+      actLoop: 'snapshot',
       ask: todoModel().ask,
       cache: 'read-only',
     });
@@ -101,6 +106,7 @@ test('project run: record, replay with no model call, strict cache, failures, he
 
     // A failed assert fails the test with the agent's reason.
     const r5 = await runTests(tests.slice(0, 1), config, {
+      actLoop: 'snapshot',
       ask: todoModel({ assert: 'failed' }).ask,
     });
     assert.equal(r5[0].code, 'ASSERT_FAILED');

@@ -1,4 +1,5 @@
 /** The browser session: launching it, permissions, tabs that close, and the site's console and network log. */
+import { registerSecret } from '../common/redact.js';
 import { type Page, chromium } from 'playwright';
 import {
   type RunBasics,
@@ -134,16 +135,25 @@ export const bootBrowser = async (run: RunBasics & RunEnvironment & Services & B
   run.effectiveProfile = profile;
   await run.save('browser-profile.json', profile);
   run.guard();
-  run.profileDir = await mkdtemp(join(tmpdir(), 'v12-browser-'));
+  const attach = run.options.attach;
+  if (!attach) run.profileDir = await mkdtemp(join(tmpdir(), 'v12-browser-'));
   run.device = resolveDevice(run.request.device, profile.userAgent);
-  const viewport = run.device.viewport;
+  const viewport = attach?.page.viewportSize() ?? run.device.viewport;
   // Container runs: extra Chromium flags (e.g. --disable-dev-shm-usage) and slower-CPU timeouts come from the environment.
   const browserArgs = (process.env.QA_BROWSER_ARGS ?? '')
     .split(/\s+/)
     .filter((a) => /^--[a-z0-9-]+(=[^\s]*)?$/.test(a));
   // Egress (container runs, QA_PROXY_URL set): one probe of the start URL decides direct vs static ISP proxy before the
   // browser exists; the browser is never relaunched mid-run. Without a proxy configured the launch is unchanged.
-  run.secrets = await loadCredentials(run.request.credentials);
+  // Accounts the caller hands over in memory (an agent.act step's credential) join those loaded by name.
+  const given = run.options.secrets ?? [];
+  run.secrets = await loadCredentials(
+    run.request.credentials.filter((c) => !given.some((g) => g.name === c.name)),
+  );
+  for (const g of given) {
+    registerSecret(g.password);
+    run.secrets.set(g.name, g);
+  }
   // the run's services. Catalog from the platform (QA_SERVICES_URL) or the request; failures to load are run errors.
   {
     const src = serviceSource();
@@ -168,6 +178,20 @@ export const bootBrowser = async (run: RunBasics & RunEnvironment & Services & B
       endpoint: src ? src.base : null,
     });
   }
+  if (attach) {
+    // The caller's browser (an agent.act step): no launch, no proxy decision; the test set its context up.
+    run.egress = {
+      mode: 'direct',
+      reason: "the test's own browser",
+      exit: null,
+      locale: null,
+      timezoneId: null,
+    } as any;
+    await run.save('egress.json', run.egress);
+    run.context = attach.context;
+    run.mark('browserReady');
+    return { profile, viewport };
+  }
   const egressCfg = egressConfig();
   for (const u of run.requestUrls.slice(0, 4)) {
     run.egress = await decideEgress(u, egressCfg, { userAgent: run.device.userAgent });
@@ -191,7 +215,7 @@ export const bootBrowser = async (run: RunBasics & RunEnvironment & Services & B
       ? { recordVideo: { dir: run.out + '/video', size: viewport } }
       : {}),
   };
-  run.context = await chromium.launchPersistentContext(run.profileDir, run.launchOptions);
+  run.context = await chromium.launchPersistentContext(run.profileDir!, run.launchOptions);
   run.mark('browserReady');
   run.context.setDefaultTimeout(Math.round(8000 * timeoutFactor()));
   run.context.setDefaultNavigationTimeout(Math.round(15000 * timeoutFactor()));

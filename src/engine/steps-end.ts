@@ -1,4 +1,5 @@
 /** The controller's next step, when it ends its part: stop, hand off to another actor, compare, finish. */
+import { actFinish, actStop } from './act-check.js';
 import { openAIRedact } from '../common/redact.js';
 import { reviewFinalConsistency } from '../evidence/consistency.js';
 import { persist, audit } from './audit.js';
@@ -48,6 +49,8 @@ export const stepStop = async (
     consistencyReviews,
   } = run;
   const { next } = turn;
+  // An agent.act step that cannot reach its goal ends here, once it has looked at the page (src/engine/act-check.ts).
+  if (next.type === 'stop' && request.mode === 'act') return actStop(run as any, next);
   if (next.type === 'stop' && run.finishes === 0 && !warm) {
     // A stop before any final review is turned into one: the verifier decides from stored evidence,
     // and only its gaps (not the controller's own doubt) can justify giving up.
@@ -305,6 +308,8 @@ export const stepFinish = async (
 ): Promise<Flow> => {
   const { checks, captures, trace, contract, request, views, ask, consistencyReviews } = run;
   const { next } = turn;
+  // An agent.act step says its goal is reached: one look at the page confirms it (src/engine/act-check.ts).
+  if (next.type === 'finish' && run.request.mode === 'act') return actFinish(run);
   if (next.type === 'compare' || next.type === 'finish') {
     if (next.type === 'finish') {
       // Pre-check (no model call): a requirement nothing in the run has cited yet cannot be verified; say so once

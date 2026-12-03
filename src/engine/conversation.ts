@@ -38,7 +38,10 @@ export function journalLine(t: ControllerTurn) {
         : n.type === 'find'
           ? 'find ' + JSON.stringify(n.query)
           : (n.type ?? 'invalid');
-  return `${t.observation} ${t.user?.observation?.url ?? ''} | ${what} | prev effect ${d.state?.previousActionEffect ?? '?'}: ${String(d.state?.effectEvidence ?? '').slice(0, 140)}`;
+  const said = d.state
+    ? `prev effect ${d.state.previousActionEffect ?? '?'}: ${String(d.state.effectEvidence ?? '').slice(0, 140)}`
+    : `note: ${String(d.note ?? '').slice(0, 140)}`; // act mode's lean decision
+  return `${t.observation} ${t.user?.observation?.url ?? ''} | ${what} | ${said}`;
 }
 
 export const JOURNAL_KEEP = 3;

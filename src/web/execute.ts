@@ -15,7 +15,7 @@ import { type View } from '../evidence/evidence.js';
 import { type BrowserAction, dependencyIds } from '../protocol/controller.js';
 import { openAIRedact } from '../common/redact.js';
 import { dispatchAction, recordEffect } from './execute-dispatch.js';
-import { resolveTarget, presentTarget, type ActionJob } from './execute-target.js';
+import { resolveTarget, presentTarget, keepTargetLive, type ActionJob } from './execute-target.js';
 
 // How the input reached the page: finger (touch device), mouse, or keyboard. Recorded so a requirement such as
 // "using touch only" can be checked from the trace.
@@ -37,6 +37,11 @@ export const modalityOf = (run: RunEnvironment, t: string) =>
       : run.device.touch
         ? 'touch (finger, ' + run.device.name + ' emulation)'
         : 'mouse';
+
+/** How long after an act a dialog it raised is still answered as the act said (a confirm opened on a timer). */
+export const DIALOG_GRACE_MS = 10_000;
+const DETACHED =
+  /not attached to the DOM|Element is detached|Stale or unknown ref|has been detached/i;
 
 export const executeAction = async (
   run: RunBasics &
@@ -99,28 +104,42 @@ export const executeAction = async (
     perms: { name: string; allow: boolean }[] | null =
       op.permissions ?? (action as any).permissions ?? null;
   try {
-    await resolveTarget(run, op, job, action, step);
-    // Look before acting: bring the target into view with a visible smooth scroll and make sure nothing covers it
-    // (sticky bars are scrolled away from; dialogs/banners are closed through their own close/reject control or
-    // Escape). A target that stays covered is never clicked through: the step fails and says what covers it.
-    await presentTarget(run, op, view, job, action, step, id);
-    // Executor retry ladder: a click/check that demonstrably changed nothing (or was refused because the
-    // control's own label/box covers it) is retried through the same control's other entry points, without a
-    // controller turn. Effect = URL/tab/dialog change, any DOM mutation, a control-state change, or a busy page.
-    // Text-entry controls and native selects legitimately show no DOM change when clicked (focus only): no ladder.
-    await dispatchAction(
-      run,
-      view,
-      job,
-      action,
-      urlBefore,
-      tabsBefore,
-      eventsBefore,
-      perms,
-      step,
-      answer,
-      settler,
-    );
+    // A page that rebuilds the target while it is being brought into view or pressed (it re-renders every second, or
+    // re-mounts on a state change) detaches it before the action lands: the target is found again by what the
+    // controller saw (see liveElement) and the action is tried again, at most twice, as long as nothing was dispatched.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await resolveTarget(run, op, job, action, step);
+        // Look before acting: bring the target into view with a visible smooth scroll and make sure nothing covers it
+        // (sticky bars are scrolled away from; dialogs/banners are closed through their own close/reject control or
+        // Escape). A target that stays covered is never clicked through: the step fails and says what covers it.
+        await presentTarget(run, op, view, job, action, step, id);
+        await keepTargetLive(run, job, action, step);
+        // Executor retry ladder: a click/check that demonstrably changed nothing (or was refused because the
+        // control's own label/box covers it) is retried through the same control's other entry points, without a
+        // controller turn. Effect = URL/tab/dialog change, any DOM mutation, a control-state change, or a busy page.
+        // Text-entry controls and native selects legitimately show no DOM change when clicked (focus only): no ladder.
+        await dispatchAction(
+          run,
+          view,
+          job,
+          action,
+          urlBefore,
+          tabsBefore,
+          eventsBefore,
+          perms,
+          step,
+          answer,
+          settler,
+        );
+        break;
+      } catch (e) {
+        if (attempt >= 2 || step.actual.dispatched || !job.signature || !DETACHED.test(String(e)))
+          throw e;
+        await job.el?.dispose().catch(() => {});
+        job.el = null;
+      }
+    }
     await recordEffect(run, job, step, tabsBefore, urlBefore, action, pageAtStart, eventsBefore);
   } catch (e) {
     step.status = 'failed';
@@ -142,7 +161,10 @@ export const executeAction = async (
               : undefined,
     };
   } finally {
-    run.dialogAnswer = null;
+    // A dialog the page opens moments after this act is still answered as the act said (browser-state.ts).
+    if (run.dialogAnswer?.used) run.dialogAnswer = null;
+    else if (run.dialogAnswer && run.dialogAnswer.until === undefined)
+      run.dialogAnswer.until = Date.now() + DIALOG_GRACE_MS;
     await job.el?.dispose().catch(() => {});
   }
   if (answer || perms?.length)

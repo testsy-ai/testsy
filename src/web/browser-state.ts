@@ -27,7 +27,12 @@ export interface BrowserSession {
   titles: WeakMap<Page, string>;
   attach: (p: Page) => void;
   openers: WeakMap<Page, Page>;
-  dialogAnswer: { accept: boolean; text?: string | null } | null;
+  /**
+   * How the site's next dialog is answered: as the act that raised it said. A page may open its dialog moments after
+   * the act (a confirm on a timer): an answer no dialog used during its act stays armed until it answers one dialog,
+   * DIALOG_GRACE_MS pass, or another act other than a wait is dispatched. With no answer, dialogs are dismissed.
+   */
+  dialogAnswer: { accept: boolean; text?: string | null; until?: number; used?: boolean } | null;
   chooser: FileChooser | undefined;
   granted: Map<BrowserContext, Map<string, Set<string>>>;
   tearingDown: boolean;

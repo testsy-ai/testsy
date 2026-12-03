@@ -132,7 +132,10 @@ export const dispatchAction = async (
   }
   // The review video keeps the visible scroll, pointer and opened list that lead up to the action.
   if (perms?.length) step.permissions = await answerPermissions(run, perms); // V12
-  run.dialogAnswer = answer; // until this act is done
+  // Armed during this act and, if no dialog used it, for a moment after; a later act with no answer of its own clears an
+  // answer still armed from before, unless it only waits for the dialog (browser-state.ts).
+  if (answer) run.dialogAnswer = { ...answer };
+  else if (action.type !== 'wait') run.dialogAnswer = null;
   await settler.before();
   step.motion.startMs = job.presentStartMs;
   try {

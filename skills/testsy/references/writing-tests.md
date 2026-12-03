@@ -29,14 +29,14 @@ Use this when the words are the test you want to keep; use `explore` when you wa
 | --- | --- |
 | `page`, `context` | Playwright's page and browser context, opened at `baseURL`. Every Playwright call works. |
 | `expect` | Exact checks that wait: `toBeVisible`, `toBeHidden`, `toHaveText`, `toContainText`, `toHaveValue`, `toHaveCount`, `toBeChecked`, `toBeEnabled`, `toBeDisabled`, `toHaveAttribute`; on `page`: `toHaveURL` (a string starting with `/` matches the path), `toHaveTitle`; on values: `toBe`, `toEqual`, `toContain`, `toMatch`, `toBeTruthy`, comparisons. `.not` inverts. |
-| `agent.act(goal)` | The agent reaches the goal from the aria snapshot of the page, one action at a time. What it did is recorded in `.testsy/cache/` once a later check passes (an `expect` or an `agent.assert`) or the test passes; later runs replay it with no model call. If the page changed, the replay stops with a named reason (`target-not-found`, `target-ambiguous`, `target-not-actionable`, `param-missing`), the agent takes over from there, and the new path is recorded. |
-| `agent.act(goal, { params })` | Values that change per run (`unique()` emails, dates) go in `params` and are named in the goal as `{name}`: `agent.act('sign up as {email}', { params: { email: unique('u') + '@example.com' } })`. The recording keeps `{{email}}` and replays with the next run's value. |
+| `agent.act(goal)` | The engine's actor reaches the goal on the test's own page: it reads the page as structured text, looks at a screenshot when the text is not enough (canvas, images, cross-origin frames), and clicks, types, drags, scrolls, answers dialogs, switches tabs and uploads or downloads files. Before it reports the goal reached it checks the page once. The step is recorded in `.testsy/cache/` once the test passes; later runs replay it with no model call. If the page changed, the replay heals from where it stopped and the new path is recorded; with `--strict-cache` (CI) it fails with `REPLAY_STALE` instead. |
+| `agent.act(goal, { params })` | Values that change per run (`unique()` emails, dates) go in `params`. Named in the goal as `{name}` (`agent.act('sign up as {email}', { params: { email: unique('u') + '@example.com' } })`), the recording keeps `{{email}}` and replays with the next run's value; params the goal does not name reach the step as values to use. A password from `credential(name)` passed as a param (`{ email: account.username, password: account.password }`) is typed without reaching the model or any file. |
 | `agent.act(goal, async () => { ... })` | Your exact steps run first; only if they throw does the agent reach the goal instead (reported as `healed`). This is what `explore` writes. |
 | `agent.assert(claim)` | Decided from a screenshot and the page's text; the screenshot is kept as the proof. `failed` and `blocked` fail the test. |
 | `agent.extract(what, zodSchema?)` | Reads a value (a string, or what the schema describes). |
 | `agent.waitFor(claim, { timeout })` | Repeats an assert until it holds (default 30 s). |
 | `step(name, fn)` | Names a part of the test in the report. |
-| `credential(name)` | `{ username, password }` from `QA_CREDENTIALS_FILE`, redacted from all output. |
+| `credential(name)` | `{ username, password }` from `QA_CREDENTIALS_FILE`, redacted from all output. Give it to a step as `agent.act(goal, { credential: name })`, or pass its password in `params`. |
 | `unique(prefix)` | A value unique to this run. |
 | `params` | `test(name, { params: { … } }, fn)`. |
 

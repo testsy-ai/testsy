@@ -6,6 +6,7 @@ import { catalogueItem } from '../files/library.js';
 import { pageErrorsForController } from '../evidence/page-errors.js';
 import { RECOVERY_PROMPT } from '../protocol/controller.js';
 import { compactTrace } from './compact.js';
+import { actDecisionResponseSchema } from './act-decision.js';
 import {
   type TurnContext,
   type RunBasics,
@@ -54,9 +55,11 @@ export const controllerInput = (
     signatures,
   } = run;
   const { includeImage, visionReason } = turn;
+  // act mode: the goal is originalRequest itself, and nothing is saved for a verifier (src/engine/act-decision.ts).
+  const act = request.mode === 'act';
   return {
     originalRequest: request.scenario,
-    checklist: obligationsFor(run.actors[run.active]),
+    ...(act ? {} : { checklist: obligationsFor(run.actors[run.active]) }),
     ...(run.actors.length > 1
       ? {
           actor: {
@@ -140,13 +143,21 @@ export const controllerInput = (
           })),
         }
       : {}),
-    saved: {
-      captures: captures.map(
-        (c) =>
-          c.id + ' ' + c.name + ': ' + (c.value.length > 80 ? c.value.slice(0, 80) + '…' : c.value),
-      ),
-      checks: [...checks.values()].map((c) => c.id + ': ' + c.status),
-    },
+    ...(act
+      ? {}
+      : {
+          saved: {
+            captures: captures.map(
+              (c) =>
+                c.id +
+                ' ' +
+                c.name +
+                ': ' +
+                (c.value.length > 80 ? c.value.slice(0, 80) + '…' : c.value),
+            ),
+            checks: [...checks.values()].map((c) => c.id + ': ' + c.status),
+          },
+        }),
     ...(run.services.catalog.length
       ? {
           serviceTools: run.services.tools,
@@ -170,6 +181,6 @@ export const controllerInput = (
         }
       : {}),
     conversation: null as any,
-    responseSchema: decisionResponseSchema,
+    responseSchema: act ? actDecisionResponseSchema : decisionResponseSchema,
   };
 };

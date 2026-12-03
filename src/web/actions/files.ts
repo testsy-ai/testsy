@@ -2,14 +2,16 @@
 import { type ElementHandle } from 'playwright';
 import { dropFiles } from '../files.js';
 import { pathToFileURL } from 'node:url';
-import { suppliedFile, fileViewer } from '../../engine/supplied-files.js';
+import { suppliedFile, uploadableDownload, fileViewer } from '../../engine/supplied-files.js';
 import { type ActionHandlers } from './types.js';
 
 export const filesActions = {
   upload: async (run, action, el) => {
     const paths: string[] = [];
     for (const i of [...new Set([action.file, ...(action.files ?? [])])])
-      paths.push(await suppliedFile(run, i));
+      paths.push(
+        typeof i === 'string' ? await uploadableDownload(run, i) : await suppliedFile(run, i),
+      );
     if (el) {
       // The ref may be the file input itself, its label, a wrapper containing it, or a drop zone without one.
       const input = (

@@ -58,7 +58,11 @@ test('warm: params replay, record on a confirming check, named replay stops, wor
     const config = resolveConfig({ baseURL: app.url, expectTimeout: 2000 }, root, null, {});
     const tests = await collectTests(findTestFiles(config.testDir), root);
     process.env.TODO_NAME = 'Buy milk';
-    const r1 = await runTests(tests, config, { ask: todoModel().ask, workers: 2 });
+    const r1 = await runTests(tests, config, {
+      actLoop: 'snapshot',
+      ask: todoModel().ask,
+      workers: 2,
+    });
     assert.deepEqual(
       r1.map((r) => r.title),
       ['adds a named todo', 'confirmed before a later failure', 'a third test'],
@@ -79,7 +83,7 @@ test('warm: params replay, record on a confirming check, named replay stops, wor
     // Next run, another value: the recording replays with it and no act call is made.
     process.env.TODO_NAME = 'Walk the dog';
     const m2 = todoModel();
-    const [r2] = await runTests(tests.slice(0, 1), config, { ask: m2.ask });
+    const [r2] = await runTests(tests.slice(0, 1), config, { actLoop: 'snapshot', ask: m2.ask });
     assert.equal(r2.status, 'passed', r2.error);
     assert.equal(r2.steps[0].how, 'replay');
     assert.equal(m2.calls['agent-act'], undefined);
@@ -92,7 +96,7 @@ test('warm: params replay, record on a confirming check, named replay stops, wor
     const [r3] = await runTests(
       tests.slice(0, 1),
       resolveConfig({ baseURL: app.url, actionTimeout: 1000 }, root, null, {}),
-      { ask: todoModel().ask },
+      { actLoop: 'snapshot', ask: todoModel().ask },
     );
     assert.equal(r3.status, 'passed', r3.error);
     assert.equal(r3.steps[0].how, 'healed');

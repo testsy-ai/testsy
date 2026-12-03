@@ -31,11 +31,12 @@ export interface RecordedAction {
   key?: string;
   url?: string;
 }
-export interface CacheEntry {
-  version: 1;
-  goal: string;
-  actions: RecordedAction[];
-}
+/** Version 1: actions of the snapshot agent, replayed by Playwright. Version 2: the engine's warm lock of the step. */
+export type CacheEntry =
+  | { version: 1; goal: string; actions: RecordedAction[] }
+  /** params: the test params the lock names as `{{name}}`; other `{{…}}` text in it (a page that shows an unrendered
+   * template) is left as it is. Absent in recordings made before it existed: then every `{{name}}` is a param. */
+  | { version: 2; goal: string; lock: unknown; params?: string[] };
 
 /** Recorded text with each param's value replaced by `{{name}}` (longest values first). */
 export function templatize(text: string, params: Record<string, string>): string {
@@ -45,9 +46,11 @@ export function templatize(text: string, params: Record<string, string>): string
   for (const [k, v] of pairs) text = text.split(v).join(`{{${k}}}`);
   return text;
 }
-/** The recorded text for this run: `{{name}}` replaced by the param's value. Throws when a param is missing. */
-export function instantiate(text: string, params: Record<string, string>): string {
-  return text.replace(/\{\{(\w+)\}\}/g, (_, k) => {
+/** The recorded text for this run: `{{name}}` replaced by the param's value (only the names in `only`, when given).
+ * Throws when a param is missing. */
+export function instantiate(text: string, params: Record<string, string>, only?: string[]): string {
+  return text.replace(/\{\{(\w+)\}\}/g, (m, k) => {
+    if (only && !only.includes(k)) return m;
     if (!(k in params))
       throw Error(`param-missing: the recording uses {{${k}}} and this run has no param "${k}"`);
     return params[k];
@@ -70,7 +73,7 @@ export class StepCache {
     if (this.mode === 'off') return null;
     try {
       const e = JSON.parse(await readFile(this.path(testId, index, goal), 'utf8')) as CacheEntry;
-      return e.version === 1 && e.goal === goal ? e : null;
+      return (e.version === 1 || e.version === 2) && e.goal === goal ? e : null;
     } catch {
       return null;
     }

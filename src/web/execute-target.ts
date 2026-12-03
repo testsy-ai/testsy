@@ -2,7 +2,8 @@
 import { type RunBasics, type ModelCalls, type Observation } from '../engine/context.js';
 import { type BrowserSession } from './browser-state.js';
 import { type BrowserAction, VISION_ACTIONS } from '../protocol/controller.js';
-import { resolveRef, describeRef, snapshotElements } from './browser/observe.js';
+import { resolveRef, describeRef, snapshotElements, withOrdinals } from './browser/observe.js';
+import { resolveSignature } from '../warm/resolve.js';
 import { HIT_SCRIPT, relPoint, reviewPointTarget } from '../evidence/vision.js';
 import { signatureOf } from '../warm/core.js';
 import { type View } from '../evidence/evidence.js';
@@ -78,9 +79,72 @@ export interface ActionJob {
     | null;
   presented: any;
   presentStartMs: number;
+  /** The target as the controller saw it (role, name, text, structure, place), to find it again if the page rebuilds it. */
+  signature?: ReturnType<typeof signatureOf> | null;
   settled: any;
   retry: any;
 }
+
+/**
+ * The element a ref names, now. A page that rebuilds part of itself (a list re-rendered every second, a framework
+ * re-mount after a state change) replaces the element the controller saw between the observation and the action;
+ * the same element is then found again by the signature it had in that observation (role, name, text, structure,
+ * place), the way a warm replay finds its targets, and the action goes to it. Only a unique match is used.
+ */
+const liveElement = async (
+  run: Observation & BrowserSession,
+  job: ActionJob,
+  action: BrowserAction,
+  step: any,
+) => {
+  const ref = job.ref!;
+  if (job.signature === undefined) {
+    const seen = run.fullIndex.find((x) => x.ref === ref);
+    job.signature = seen ? signatureOf(seen) : null;
+  }
+  try {
+    return await resolveRef(run.page!, ref);
+  } catch (e) {
+    if (!job.signature || !/Stale or unknown ref/.test(String(e))) throw e;
+    const again = await findAgain(run, job, action, step);
+    if (!again) throw e;
+    return again;
+  }
+};
+
+/** The element the job's signature names in the page as it is now; null unless exactly one matches. */
+const findAgain = async (
+  run: Observation & BrowserSession,
+  job: ActionJob,
+  action: BrowserAction,
+  step: any,
+) => {
+  const ref = job.ref!;
+  const now = withOrdinals((await snapshotElements(run.page!)).elements);
+  const again = resolveSignature(now, job.signature!, 'identity');
+  if (again.status !== 'unique') return null;
+  job.ref = again.element.ref;
+  (action as any).ref = again.element.ref;
+  step.reFound = [...(step.reFound ?? []), { ref, now: again.element.ref, basis: again.basis }];
+  return resolveRef(run.page!, job.ref);
+};
+
+/**
+ * Right before the action is dispatched: the target brought into view a moment ago may have been rebuilt while the
+ * page scrolled or a cover closed. The element in hand is then swapped for the one the page shows now, so only the
+ * dispatch itself (not the presentation before it) has to land between two re-renders.
+ */
+export const keepTargetLive = async (
+  run: Observation & BrowserSession,
+  job: ActionJob,
+  action: BrowserAction,
+  step: any,
+) => {
+  if (!job.el || !job.signature) return;
+  if (await job.el.evaluate((e) => e.isConnected).catch(() => false)) return;
+  await job.el.dispose().catch(() => {});
+  job.el = (await findAgain(run, job, action, step)) ?? job.el;
+};
 
 export const resolveTarget = async (
   run: Observation & BrowserSession,
@@ -94,7 +158,7 @@ export const resolveTarget = async (
       'Coordinate/keyboard-only actions are accepted only while visionActive=true; use a ref',
     );
   job.ref = 'ref' in action && action.ref ? action.ref : null;
-  if (job.ref) job.el = await resolveRef(run.page!, job.ref);
+  if (job.ref) job.el = await liveElement(run, job, action, step);
   job.point =
     action.type === 'drag'
       ? action.from

@@ -42,28 +42,44 @@ export const suppliedFile = async (run: RunBasics & RunFiles, index: number) => 
   return abs;
 };
 
+/** A file this run downloaded (d#), once saved. */
+export const downloadedFile = async (run: RunBasics & RunFiles, id: string) => {
+  await Promise.allSettled(run.downloadTasks);
+  const d = run.downloads.find((x) => x.id === id);
+  if (!d)
+    throw Error(
+      'No download ' +
+        id +
+        (run.downloads.length
+          ? '; downloads: ' + run.downloads.map((x) => x.id + ' ' + x.name).join(', ')
+          : '; nothing was downloaded in this run'),
+    );
+  if (d.status !== 'saved')
+    throw Error('Download ' + id + ' was not saved: ' + (d.error ?? d.status));
+  return {
+    abs: join(run.out, d.path),
+    name: d.name as string,
+    pageUrl: d.pageUrl as string | undefined,
+  };
+};
+
+/** A downloaded file under its own name, for an upload (the saved copy's name carries its download number). */
+export const uploadableDownload = async (run: RunBasics & RunFiles, id: string) => {
+  const d = await downloadedFile(run, id);
+  const dir = join(run.out, 'uploads', id);
+  await mkdir(dir, { recursive: true });
+  await copyFile(d.abs, join(dir, d.name));
+  return join(dir, d.name);
+};
+
 // File viewer tab for a download (d#) or a supplied/library file (f#).
 export const fileViewer = async (run: RunBasics & RunFiles, id: string) => {
   const cachedView = run.viewers.get(id);
   if (cachedView) return cachedView;
   let abs: string, name: string, origin: string, pageUrl: string | undefined;
   if (id.startsWith('d')) {
-    await Promise.allSettled(run.downloadTasks);
-    const d = run.downloads.find((x) => x.id === id);
-    if (!d)
-      throw Error(
-        'No download ' +
-          id +
-          (run.downloads.length
-            ? '; downloads: ' + run.downloads.map((x) => x.id + ' ' + x.name).join(', ')
-            : '; nothing was downloaded in this run'),
-      );
-    if (d.status !== 'saved')
-      throw Error('Download ' + id + ' was not saved: ' + (d.error ?? d.status));
-    abs = join(run.out, d.path);
-    name = d.name;
+    ({ abs, name, pageUrl } = await downloadedFile(run, id));
     origin = 'download';
-    pageUrl = d.pageUrl;
   } else {
     const index = Number(id.slice(1));
     abs = await suppliedFile(run, index);

@@ -10,6 +10,7 @@ import type { Ask } from './model/ask.js';
 import { expose, type RunContext, type ActorState } from './engine/context.js';
 export { mutationCount, controlState, RETRYABLE_DISPATCH, retryLadder } from './web/retry.js';
 import { bootBrowser } from './web/session.js';
+import { keepListeners } from './web/attached.js';
 export { sameSite, botChallengeOn } from './web/session.js';
 import { readyWork } from './engine/actors.js';
 export { healSchema, HEAL_PROMPT } from './engine/warm-visual.js';
@@ -34,6 +35,7 @@ import { writeResult } from './engine/report.js';
 export async function runV12(raw: unknown, options: RunV12Options) {
   // What the pieces in src/engine/ share with this run: see src/engine/context.ts.
   const run = {} as WebRun;
+  const attached = options.attach ? keepListeners(options.attach.context) : null;
   expose(run, {
     options: { get: () => options },
   });
@@ -163,7 +165,8 @@ export async function runV12(raw: unknown, options: RunV12Options) {
     await run.clock?.stop().catch((e) => run.save('recording-error.json', { error: String(e) }));
     run.mark('recordingStopped');
     await run.browserBoot?.catch(() => {});
-    await run.context?.close().catch(() => {});
+    if (attached) attached.restore();
+    else await run.context?.close().catch(() => {});
     run.mark('contextClosed');
     if (run.profileDir) await rm(run.profileDir, { recursive: true, force: true });
   }

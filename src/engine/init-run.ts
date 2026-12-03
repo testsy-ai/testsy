@@ -245,11 +245,13 @@ export const initRun = async (
   // Tuned on the competitor web cases (wt1104c/d): every batch costs a verify call's fixed overhead, so a batch needs three
   // candidates, at most two batches a run, and at least two requirements still uncited (the finish is not imminent);
   // warm replays are too short to overlap (verify went from 5 to 8 calls there), so cold runs only.
-  run.earlyEnabled = process.env.QA_EARLY_VERIFY !== '0' && !run.warm;
+  run.earlyEnabled = process.env.QA_EARLY_VERIFY !== '0' && !run.warm && run.request.mode !== 'act';
   run.earlyMin = Math.max(1, Number(process.env.QA_EARLY_VERIFY_MIN ?? 3) || 3);
   run.earlyMaxBatches = Math.max(1, Number(process.env.QA_EARLY_VERIFY_BATCHES ?? 2) || 2);
   run.earlyRemaining = Number(process.env.QA_EARLY_VERIFY_REMAINING ?? 2);
   run.earlyAudit = null;
+  run.actChecks = [];
+  run.actLook = false;
   run.earlyTried = new Map<string, string>();
   run.earlyStats = {
     batches: 0,

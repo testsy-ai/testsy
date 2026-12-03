@@ -37,6 +37,7 @@ import {
   roleOf,
   v12DecisionSchema as decisionSchema,
 } from '../protocol/decision.js';
+import { actDecisionSchema, expandActDecision, ACT_MODE_PROMPT } from './act-decision.js';
 import { conversationFor } from './conversation.js';
 
 export const controlLoop = async (
@@ -87,7 +88,10 @@ export const controlLoop = async (
       (run.lastAct()?.status === 'failed' && run.lastAct()?.after === run.view.id);
     run.visionActive =
       run.request.vision === 'always' ||
-      (run.request.vision === 'auto' && (needsVision(run.observation) || stalled));
+      (run.request.vision === 'auto' && (needsVision(run.observation) || stalled)) ||
+      // A turn that shows the controller the screenshot it asked for accepts actions on what it shows (controls in a
+      // cross-origin frame, drawn on a canvas or shown as images are only there).
+      (run.request.vision !== 'never' && (run.actLook || run.screenshotRequested));
     turn.visionReason =
       run.request.vision === 'always'
         ? 'always'
@@ -95,7 +99,11 @@ export const controlLoop = async (
           ? 'canvas-dominant or near-empty page'
           : stalled
             ? 'stalled: no progress, failed search or failed dispatch'
-            : null;
+            : run.actLook
+              ? 'the step asked to stop without having seen the page'
+              : run.screenshotRequested && run.request.vision !== 'never'
+                ? 'the controller asked to see the page'
+                : null;
     turn.includeImage =
       run.visionActive ||
       run.request.screenshotPolicy === 'always' ||
@@ -165,6 +173,7 @@ export const controlLoop = async (
         run.actors.length > 1
           ? roleOf(run.actors[run.active].role, run.actors[run.active].name)
           : 'tester',
+      ...(run.request.mode === 'act' ? { act: ACT_MODE_PROMPT } : {}),
     }); // compact, per turn
     run.promptStats.push({
       turn: run.decisionsCount,
@@ -221,8 +230,14 @@ export const controlLoop = async (
     const {
       stepStatus: _s,
       uiChange: _u,
-      ...decisionBody
+      ...rawBody
     } = (turn.rawDecision && typeof turn.rawDecision === 'object' ? turn.rawDecision : {}) as any;
+    // act mode answers in the lean format; the engine expands it into the decision it runs.
+    const lean =
+      run.request.mode === 'act' && !run.warmFallbackStep
+        ? actDecisionSchema.safeParse(rawBody)
+        : null;
+    const decisionBody = lean?.success ? expandActDecision(lean.data, run) : rawBody;
     // The controller's own narrative (state/goal) is not evidence and drives no browser action; the
     // provider cannot enforce maxLength, so over-long narrative is clipped instead of discarding a
     // valid decision (a benchmark run lost its finish three times on goal.evidence > 400 chars).
@@ -241,7 +256,7 @@ export const controlLoop = async (
         clipped.push(obj + '.' + key);
       }
     }
-    turn.parsed = decisionSchema.safeParse(decisionBody);
+    turn.parsed = lean && !lean.success ? (lean as any) : decisionSchema.safeParse(decisionBody);
     if (!turn.parsed.success) {
       run.consecutiveInvalid++;
       run.feedback = {

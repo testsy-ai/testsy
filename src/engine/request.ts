@@ -55,6 +55,9 @@ export const v12Request = z
     actors: z.array(actorSchema).max(6).default([]),
     // page errors of the site's own code — 'report' (default: fail only when one broke a step the test needed) or 'fail' (any).
     jsErrors: z.enum(['report', 'fail']).default('report'),
+    // `act` (an agent.act step of a test): the run ends when the controller says the goal is reached or cannot be,
+    // with no verifier pass; the step's test checks the outcome. `test` (default): every check is verified with proof.
+    mode: z.enum(['test', 'act']).default('test'),
   })
   .strict();
 
@@ -74,4 +77,11 @@ export interface RunV12Options {
   policy?: 'strict' | 'adaptive' | 'guided';
   signal?: AbortSignal;
   fetch?: typeof fetch;
+  /**
+   * Run in a browser the caller already has open (an agent.act step of a test): on this page, from where it is, with
+   * no navigation to the request's url. The page and its context stay open and keep no listener of the run's.
+   */
+  attach?: { context: import('playwright').BrowserContext; page: import('playwright').Page };
+  /** Sign-in accounts given in memory: the controller sees name and username, types the password with fill_credential. */
+  secrets?: { name: string; username: string; password: string }[];
 }

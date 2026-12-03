@@ -22,6 +22,11 @@ import { runWithChecks } from './checks.js';
 import { readFileSync } from 'node:fs';
 import { registerSecret } from '../common/redact.js';
 
+/** Passwords handed out by credentialFor, with the account they belong to (see accountOf). */
+const issued = new Map<string, { name: string; username: string }>();
+/** The account whose password this value is, when a test passes `credential(name).password` on as a param. */
+export const accountOf = (value: string) => issued.get(value);
+
 /** A sign-in account from QA_CREDENTIALS_FILE; its password is redacted from everything the run writes. */
 export function credentialFor(
   name: string,
@@ -42,6 +47,7 @@ export function credentialFor(
       `No credential named "${name}" in QA_CREDENTIALS_FILE (has: ${list.map((x) => x.name).join(', ')})`,
     );
   registerSecret(c.password);
+  issued.set(c.password, { name: c.name, username: c.username });
   return { username: c.username, password: c.password };
 }
 
@@ -74,6 +80,8 @@ export interface RunnerOptions {
   workers?: number;
   /** A model stand-in (tests). */
   ask?: Ask;
+  /** How agent.act works: the engine's actor (default) or the snapshot loop (model stand-ins written for it). */
+  actLoop?: 'engine' | 'snapshot';
   /** Stand-ins for the engine and the warm-lock compile of plain-words tests (tests). */
   engine?: PlainDeps['engine'];
   compile?: PlainDeps['compile'];
@@ -228,6 +236,12 @@ async function runOne(
     heal: o.heal ?? c.heal,
     params: t.options.params ?? {},
     log: steps,
+    loop: o.actLoop ?? 'engine',
+    credentialFor: (name) => credentialFor(name),
+    accountOf,
+    assertWaitMs: c.expectTimeout,
+    capUsd: caps.maxCostUsd,
+    signal: controller.signal,
   });
   let uniq = 0;
   const ctx: TestContext = {

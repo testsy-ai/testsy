@@ -367,6 +367,14 @@
             "fail"
           ],
           "default": "report"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "test",
+            "act"
+          ],
+          "default": "test"
         }
       },
       "required": [

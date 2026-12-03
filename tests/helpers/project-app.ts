@@ -65,7 +65,19 @@ export function todoModel(opts: { assert?: 'passed' | 'failed' } = {}) {
       return { reasoning: 'scripted', action };
     }
     if (purpose === 'agent-assert')
-      return { verdict: opts.assert ?? 'passed', reason: 'scripted', evidence: 'Buy milk' };
+      return {
+        conditions: [
+          {
+            condition: 'the claim',
+            observed: 'Buy milk',
+            holds: (opts.assert ?? 'passed') === 'passed',
+          },
+        ],
+        verdict: opts.assert ?? 'passed',
+        loading: false,
+        reason: 'scripted',
+        evidence: 'Buy milk',
+      };
     if (purpose === 'agent-extract')
       return { found: true, value: '1 item left', reason: 'scripted' };
     throw Error('unexpected purpose ' + purpose);

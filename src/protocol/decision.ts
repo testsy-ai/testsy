@@ -210,13 +210,32 @@ export function v12ControlPrompt(o: {
   services: boolean;
   actors: boolean;
   role: ActorRole;
+  /** agent.act's lean format: no captures, compare or intention records (src/engine/act-decision.ts). */
+  act?: string;
 }) {
   const parts = CONTROL_SECTIONS.filter((s) => {
     if (sectionIs(s, 'gestures')) return o.touch || o.gestures;
     if (sectionIs(s, 'vision mode')) return o.visionActive;
+    if (
+      o.act &&
+      ['capture', 'compare', 'previousactioneffect', 'visual capture', 'visual_capture'].some((p) =>
+        sectionIs(s, p),
+      )
+    )
+      return false;
     return true;
-  });
+  }).map((s) =>
+    o.act
+      ? s
+          .replace(
+            'OriginalRequest and the checklist define success.',
+            'OriginalRequest is the goal.',
+          )
+          .replace(/ fact holds your intention:.*?checkpoint evidence\./, '')
+      : s,
+  );
   let prompt = v12Conventions(parts.join('\n')) + BROWSER_PROMPTS_PROMPT;
+  if (o.act) prompt += o.act;
   if (o.services) prompt += SERVICE_PROMPT;
   if (o.actors) prompt += ACTOR_PROMPT + ROLE_BLOCKS[o.role];
   return prompt;

@@ -7,6 +7,16 @@
 - `anthropic/…` models use Anthropic's Messages API with prompt caching (tools, instructions and history are read
   from the cache after the first call), and the dollar cap applies to them.
 - The tool-calling client steps down when a provider refuses part of a JSON schema, instead of failing the run.
+- `agent.act` runs on the engine's own actor (vision, gestures, dialogs, tabs, files) in a lean act mode: each turn
+  answers with a short note and the next action, the step checks the page once before it reports its goal reached,
+  and a step that wants to give up before it has seen the page gets one look first. Recorded as a warm lock and
+  replayed with no model call.
+- `agent.act` params: a password from `credential(name)` passed as a param is typed without reaching the model or any
+  file; every other param reaches the step as a value to use.
+- `agent.assert` splits the claim into conditions (counts, sums, orders, ranges) and decides from them.
+- The engine finds an element the page rebuilt between seeing it and acting on it; answers a dialog the page opens
+  moments after an act as that act said; uploads a file the run downloaded (`file: 'd0'`); and scrolls to a fraction
+  of a long or windowed list (`to`), saying where it landed.
 
 ## 0.1.0 (unreleased)
 

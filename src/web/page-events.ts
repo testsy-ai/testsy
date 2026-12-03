@@ -127,8 +127,13 @@ export const makeAttach =
     run.clock?.attach(run.context!, p);
     run.readiness.set(p, actionReadiness(p, { signal: run.controller.signal }));
     p.on('dialog', async (d) => {
-      const a = run.dialogAnswer,
-        accept = !!a?.accept,
+      // During the act that gave the answer, every dialog gets it; after the act, the first dialog within the grace
+      // period does, and the answer is spent (browser-state.ts).
+      const armed = run.dialogAnswer,
+        a = armed && (armed.until === undefined || Date.now() <= armed.until) ? armed : null;
+      if (armed?.until !== undefined) run.dialogAnswer = null;
+      else if (armed) armed.used = true;
+      const accept = !!a?.accept,
         text = accept && d.type() === 'prompt' && a?.text != null ? String(a.text) : undefined; // answered as the act says
       run.events.push({
         at: new Date().toISOString(),

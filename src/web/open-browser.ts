@@ -53,7 +53,7 @@ export const openBrowser = async (
   run.attach = makeAttach(run);
   run.context.on('page', run.attach);
   run.context.pages().forEach(run.attach);
-  run.page = run.pages[0] ?? (await run.context.newPage());
+  run.page = run.options.attach?.page ?? run.pages[0] ?? (await run.context.newPage());
   for (const [i, p] of run.request.uploads.entries()) {
     const path = resolve(p);
     if (!(await stat(path)).isFile()) throw Error('Upload is not a file');

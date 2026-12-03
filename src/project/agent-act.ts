@@ -157,12 +157,13 @@ export async function actLive(
   done: RecordedAction[] = [],
   note?: string,
   params: Record<string, string> = {},
+  maxSteps = MAX_ACT_STEPS,
 ): Promise<RecordedAction[]> {
   const taken: RecordedAction[] = [];
   const history: string[] = done.map((a) => 'replayed: ' + describe(a));
   if (note) history.push(note);
   const schema = zodToJsonSchema(decision);
-  for (let turn = 0; turn < MAX_ACT_STEPS; turn++) {
+  for (let turn = 0; turn < maxSteps; turn++) {
     const snap = await snapshot(page);
     const answer = decision.parse(
       await ask(
@@ -214,7 +215,7 @@ export async function actLive(
       history.push(`failed: ${describe(a)}: ${String(e).split('\n')[0].slice(0, 200)}`);
     }
   }
-  throw new ActError(`agent.act gave up on "${goal}" after ${MAX_ACT_STEPS} actions`, taken);
+  throw new ActError(`agent.act gave up on "${goal}" after ${maxSteps} actions`, taken);
 }
 
 export function describe(a: RecordedAction): string {

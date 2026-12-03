@@ -70,6 +70,12 @@ export const mismatchOutcome = async (
 export const warmFinish = async (
   run: RunBasics & ModelCalls & Services & RunFiles & Observation & Evidence & Verdicts & LoopState,
 ) => {
+  if (run.request.mode === 'act') {
+    // An agent.act step replayed to its end: the test's own checks judge the outcome.
+    run.passed = true;
+    run.category = 'accepted';
+    return 'break';
+  }
   // Lock exhausted: reconcile every obligation exactly as a cold finish would.
   run.finishes++;
   const ids = run.contract.obligations.map((o) => o.id);
