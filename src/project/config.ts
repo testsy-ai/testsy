@@ -47,6 +47,26 @@ export interface TestsyConfig extends RequestOptions {
   model?: string;
   /** The API root for a `compatible/` model (or an Ollama server that is not on localhost). */
   modelBaseURL?: string;
+  /** The mobile app that device tests (`test` from @testsy-ai/mobile) run against. */
+  app?: MobileApp;
+}
+
+/** A mobile app and the device it runs on, for device tests. */
+export interface MobileApp {
+  platform: 'android' | 'ios';
+  /** The bundle id (iOS) or package name (Android). */
+  id: string;
+  /** A build installed once before the first test: an .apk, or a simulator .app. Relative to the project. */
+  build?: string;
+  /**
+   * The device: an emulator serial (emulator-5554) or simulator UDID, or an AVD / simulator name (started or booted
+   * when it is not running). Default: the one running.
+   */
+  device?: string;
+  /** How the screen is read and driven: adb (Android, the SDK only), maestro (Android, needs Java), axe (iOS). */
+  adapter?: 'adb' | 'maestro' | 'axe';
+  /** Set on every launch: permissions granted or denied up front, so no system prompt appears. */
+  permissions?: Record<string, 'allow' | 'deny' | 'unset'>;
 }
 
 export type ResolvedConfig = Required<
@@ -92,6 +112,7 @@ const KEYS = [
   'vision',
   'model',
   'modelBaseURL',
+  'app',
 ];
 export const CONFIG_FILES = [
   'testsy.config.ts',
@@ -136,6 +157,13 @@ export function resolveConfig(
       );
   if (raw.cache && !['read-write', 'read-only', 'off'].includes(raw.cache))
     throw new ConfigError(`cache must be read-write, read-only or off, not "${raw.cache}"`);
+  if (raw.app !== undefined) {
+    const a = raw.app as Partial<MobileApp>;
+    if (a.platform !== 'android' && a.platform !== 'ios')
+      throw new ConfigError(`app.platform must be android or ios, not "${String(a.platform)}"`);
+    if (typeof a.id !== 'string' || !a.id)
+      throw new ConfigError('app.id is needed: the bundle id (iOS) or package name (Android)');
+  }
   if (raw.baseURL) {
     if (!/^https?:\/\/[^/]/.test(raw.baseURL))
       throw new ConfigError(`baseURL "${raw.baseURL}" is not a URL (include http:// or https://)`);

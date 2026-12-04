@@ -19,11 +19,11 @@ const lineCount = (f: string) => text(f).replace(/\n$/, '').split('\n').length;
 // raised only for a fix that cannot wait, and the commit says so). Each leaves the list once divided.
 const OVERSIZED: Record<string, number> = {
   'src/device/hardware.ts': 4140,
-  'src/brain/engine.ts': 4081,
+  'src/brain/engine.ts': 4047,
   'src/adapters/axe/surface.ts': 1971,
   'src/adapters/maestro/surface.ts': 1132,
   'src/device/system-ui.ts': 1070,
-  'src/brain/warm.ts': 940,
+  'src/brain/warm.ts': 934,
   'src/device/recipes.ts': 863,
   'src/surface.ts': 755,
   'src/device/wda.ts': 690,
@@ -31,7 +31,6 @@ const OVERSIZED: Record<string, number> = {
   'src/device/android.ts': 666,
   'src/brain/schemas.ts': 603,
   'src/device/app-errors.ts': 550,
-  'src/adapters/adb/surface.ts': 527,
   'src/run/scripted.ts': 547,
 };
 

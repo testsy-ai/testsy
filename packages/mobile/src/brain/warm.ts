@@ -11,7 +11,9 @@ import type { Observation, UiNode } from '../surface.js';
 import { matchScore, screenParts } from './screen.js';
 import { occludedRefs } from './layers.js';
 import { planSchema } from './plan.js';
-import type { Decision, ModelAction } from './schemas.js';
+import type { Decision } from './schemas.js';
+import { modelActionOf, typesIntoTapped } from './warm-actions.js';
+export { modelActionOf } from './warm-actions.js';
 
 export const nodeSignatureSchema = z
   .object({
@@ -119,6 +121,9 @@ export const mobileLockSchema = z
       .optional(),
     /** How long the cold run took: a replay that has taken longer than this is no longer saving anything (time bound). */
     coldMs: z.number().optional(),
+    /** A test file's step: the texts its cold run's finish quoted as the goal shown (act-step.ts). The replay checks them
+     *  on its last screen instead of calling the verifier. */
+    shown: z.array(z.string()).optional(),
   })
   .strict();
 export type MobileLock = z.infer<typeof mobileLockSchema>;
@@ -478,6 +483,9 @@ export function compileMobileLock(coldOut: string): MobileLock {
       steps,
       skipped.filter((x) => x.reason.startsWith('capture step recorded nothing')).length,
     ),
+    ...(Array.isArray(result.shown) && result.shown.length
+      ? { shown: result.shown.map(String) }
+      : {}),
   });
 }
 
@@ -733,6 +741,29 @@ export class WarmReplayer {
           st,
           `${st.id}: ${st.action.kind} between saved points — the controller does it on this screen`,
         );
+      const typed = typesIntoTapped(
+        st,
+        this.lock.steps[this.cursor - 1],
+        obs,
+        this.consecutiveFallbacks === 0,
+      );
+      if (typed)
+        return {
+          kind: 'decision',
+          step: st,
+          decision: {
+            state,
+            next: {
+              type: 'act',
+              action: typed,
+              target: st.intent,
+              expectedEffect: st.expectedEffect ?? '',
+              requirements: st.requirements,
+              checkpoint: false,
+            },
+          },
+          basis: 'the field the replay tapped is focused',
+        };
       if (
         st.action.kind === 'tapAt' ||
         st.action.kind === 'typeFocused' ||
@@ -900,41 +931,4 @@ export class WarmReplayer {
     // candidates with the saved action is the step done — replaying it again would act twice (a second record).
     return r.status === 'ambiguous' && r.candidates.some((c) => c.ref === node.ref);
   }
-}
-
-/** A saved Surface action → the model action that replays it (the engine runs it through toAction like a model answer). */
-export function modelActionOf(a: Record<string, unknown>, ref: string | null): ModelAction {
-  const kind =
-    a.kind === 'tap' && a.fingers === 2
-      ? 'twoFingerTap'
-      : a.kind === 'tap' && Number(a.taps ?? 0) >= 3
-        ? 'tripleTap'
-        : a.kind === 'tap' && a.double
-          ? 'doubleTap'
-          : a.kind === 'tap' && a.long
-            ? 'longPress'
-            : a.kind;
-  return {
-    kind: kind as ModelAction['kind'],
-    ref,
-    text: (a.text as string) ?? (a.value as string) ?? null,
-    submit: (a.submit as boolean) ?? null,
-    direction: (a.direction as ModelAction['direction']) ?? null,
-    url: (a.url as string) ?? null,
-    ms: (a.ms as number) ?? null,
-    credential: (a.credential as string) ?? null,
-    field: (a.field as 'username' | 'password') ?? null,
-    cell: null,
-    to: (a.to as number) ?? null,
-    toRef: null,
-    toCell: null,
-    box: null,
-    path: null,
-    distance: null,
-    hold: (a.hold as boolean) ?? null,
-    zoom: (a.zoom as number) ?? null,
-    degrees: (a.degrees as number) ?? null,
-    edge: (a.edge as ModelAction['edge']) ?? null,
-    op: (a.op as ModelAction['op']) ?? null,
-  };
 }

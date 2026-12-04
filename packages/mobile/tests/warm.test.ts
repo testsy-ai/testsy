@@ -350,6 +350,84 @@ test('a wrong screen waits twice then falls back; a missing target waits once th
   );
 });
 
+test('typing into the focused field replays without the model right after the replayed tap on that field', () => {
+  const screen = {
+    template: 's1',
+    parts: ['textfield#com.example:id/user', 'textfield:Username', 'button:Submit'],
+  };
+  const steps = [
+    {
+      kind: 'act',
+      id: 'step-01',
+      action: { kind: 'tap' },
+      target: { role: 'textfield', name: 'Username', id: 'com.example:id/user', ordinal: 0, of: 1 },
+      intent: 'Username field',
+      requirements: [],
+      screen,
+    },
+    {
+      kind: 'act',
+      id: 'step-02',
+      action: { kind: 'typeFocused', text: 'tester' },
+      intent: 'type the username',
+      requirements: [],
+      screen,
+    },
+  ];
+  const lock = {
+    version: 'v11-mobile-warm-1',
+    id: 'lock-y',
+    coldRunId: 'c',
+    coldOut: '/x',
+    request: { appId: 'com.example', platform: 'android', scenario: 's', buildHash: null },
+    plan: {
+      obligations: [
+        {
+          id: 'x',
+          kind: 'action',
+          requirement: 'x',
+          sourceQuote: 'x',
+          phase: 'final',
+          dependsOn: [],
+        },
+      ],
+    },
+    steps,
+    compile: { skipped: [] },
+  } as any;
+  const form = (kb: boolean): Observation => ({
+    ...obsOf([
+      node('r1', 'textfield', 'Username', 'com.example:id/user'),
+      node('r2', 'button', 'Submit'),
+    ]),
+    keyboardVisible: kb,
+  });
+  const rp = new WarmReplayer(lock);
+  const p1 = rp.propose(form(false));
+  assert.ok(
+    p1.kind === 'decision' &&
+      p1.decision.next.type === 'act' &&
+      p1.decision.next.action.ref === 'r1',
+  );
+  rp.advance();
+  const p2 = rp.propose(form(true));
+  assert.ok(
+    p2.kind === 'decision' &&
+      p2.decision.next.type === 'act' &&
+      p2.decision.next.action.kind === 'type' &&
+      p2.decision.next.action.ref === null &&
+      p2.decision.next.action.text === 'tester',
+  );
+  const rp2 = new WarmReplayer(lock);
+  rp2.propose(form(false));
+  rp2.advance();
+  assert.equal(
+    rp2.propose(form(false)).kind,
+    'fallback',
+    'no keyboard: the field did not take focus — the controller types',
+  );
+});
+
 test('nameless containers are signed by their inner text; after a fallback the replay re-syncs to the first upcoming step that resolves', () => {
   const row = (ref: string, label: string): UiNode => ({
     ...node(ref, 'button'),

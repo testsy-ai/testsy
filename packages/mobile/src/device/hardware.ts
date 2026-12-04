@@ -256,6 +256,12 @@ export function turnedOf(
   if (near(w, screen.h) && near(h, screen.w)) return true;
   return undefined;
 }
+/** The calendar's events before a run, counted in the background (a second on a phone; read only by the calendar op). */
+const countLater = (
+  p: Promise<Parameters<typeof countEvents>[0]>,
+  set: (m: Map<string, number>) => unknown,
+) => void p.then(countEvents).then(set, () => undefined);
+
 export class IosHardware {
   private undo = new Map<string, () => Promise<unknown>>();
   /** Landscape after a rotate: adapters swap their viewport while it is set. */
@@ -1854,10 +1860,7 @@ export class IosHardware {
     if (t !== undefined) this.landscape = t;
   }
   async noteCalendar() {
-    this.calendarBefore = await ios
-      .calendarEvents(this.udid)
-      .then(countEvents)
-      .catch(() => undefined);
+    countLater(ios.calendarEvents(this.udid), (m) => (this.calendarBefore = m));
   }
   async prepare() {
     await this.sim([
@@ -1927,10 +1930,7 @@ export class AndroidHardware {
   /** The phone's calendar when the run began (see calendarFact). */
   calendarBefore?: Map<string, number>;
   async noteCalendar() {
-    this.calendarBefore = await android
-      .calendarEvents(this.serial)
-      .then(countEvents)
-      .catch(() => undefined);
+    countLater(android.calendarEvents(this.serial), (m) => (this.calendarBefore = m));
   }
   /** A phone someone uses has Chrome set up already: skip Chrome's first-run screens (welcome, sign-in, notifications) a
    *  factory-fresh emulator shows the first time an app opens a link or a Custom Tab. Chrome reads these flags at start

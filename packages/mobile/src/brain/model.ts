@@ -2,7 +2,8 @@
 // this package's typecheck never traverses the web engine's modules; the contract we rely on is typed in kit.ts.
 import path from 'node:path';
 import os from 'node:os';
-import { closeSync, existsSync, mkdirSync, openSync, readSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { run } from '../util/exec.js';
 import {
   STANDALONE,
@@ -136,10 +137,15 @@ export async function modelImages(
       if (k >= 0.999) return im;
       const W = Math.max(1, Math.round(d.w * k)),
         H = Math.max(1, Math.round(d.h * k));
-      const small = path.join(
-        modelImageDir!,
-        `${path.basename(path.dirname(im.path))}-${path.basename(im.path, '.png')}-${W}x${H}.png`,
-      );
+      // Named by the file's full path and its last change: one process runs many tests (a test file's agent steps), each
+      // with its own evidence/o1.png, and a name from the folder and file alone sent one test's screen to the next (e2e's
+      // mobile benchmark: the Bottom Tabs step was shown the Infinite Scroll List of the test before).
+      const st = statSync(im.path),
+        key = createHash('sha1')
+          .update(`${path.resolve(im.path)}|${st.size}|${st.mtimeMs}`)
+          .digest('hex')
+          .slice(0, 16);
+      const small = path.join(modelImageDir!, `${key}-${W}x${H}.png`);
       if (existsSync(small)) return { ...im, path: small };
       const r = await run(
         'ffmpeg',

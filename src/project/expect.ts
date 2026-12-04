@@ -268,10 +268,18 @@ function valueMatchers(v: any, negate: boolean) {
 type LocatorMatchers = ReturnType<typeof locatorMatchers>;
 type PageMatchers = ReturnType<typeof pageMatchers>;
 type ValueMatchers = ReturnType<typeof valueMatchers>;
+type Polled<M> = {
+  [K in keyof M]: M[K] extends (...a: infer A) => unknown ? (...a: A) => Promise<void> : never;
+};
 export type Expect = {
   (target: Locator): LocatorMatchers & { not: LocatorMatchers };
   (target: Page): PageMatchers & { not: PageMatchers };
   <T>(target: T): ValueMatchers & { not: ValueMatchers };
+  /** A value read again until the matcher holds or the timeout passes, as Playwright's and e2e's expect.poll. */
+  poll: (
+    fn: () => unknown,
+    o?: { timeout?: number; intervals?: number[] },
+  ) => Polled<ValueMatchers> & { not: Polled<ValueMatchers> };
 };
 
 /** Exact checks with no model call. */
@@ -281,3 +289,28 @@ export const expect: Expect = ((target: any) => {
   if (isPage(target)) return { ...pageMatchers(target, false), not: pageMatchers(target, true) };
   return { ...valueMatchers(target, false), not: valueMatchers(target, true) };
 }) as Expect;
+
+function polled(fn: () => unknown, negate: boolean, o: { timeout?: number; intervals?: number[] }) {
+  const names = Object.keys(valueMatchers(undefined, negate)) as (keyof ValueMatchers)[];
+  return Object.fromEntries(
+    names.map((name) => [
+      name,
+      async (...args: unknown[]) => {
+        const end = Date.now() + (o.timeout ?? defaultTimeout);
+        for (let i = 0; ; i++) {
+          let failure: unknown;
+          try {
+            (valueMatchers(await fn(), negate)[name] as (...a: unknown[]) => void)(...args);
+            return;
+          } catch (e) {
+            failure = e;
+          }
+          if (Date.now() >= end) throw failure;
+          const wait = o.intervals?.[Math.min(i, o.intervals.length - 1)] ?? 100;
+          await new Promise((z) => setTimeout(z, wait));
+        }
+      },
+    ]),
+  ) as Polled<ValueMatchers>;
+}
+expect.poll = (fn, o = {}) => ({ ...polled(fn, false, o), not: polled(fn, true, o) });

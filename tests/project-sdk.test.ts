@@ -145,3 +145,65 @@ test('project config: a TypeScript config loads in a CommonJS project and in an 
     assert.equal(c.retries, 2, type);
   }
 });
+
+test('expect.poll reads the value again until the matcher holds, and fails with the last value at the timeout', async () => {
+  let n = 0;
+  await expect.poll(() => ++n, { timeout: 2000, intervals: [10] }).toBe(3);
+  assert.equal(n, 3);
+  await expect.poll(async () => 'ready').not.toBe('loading');
+  await assert.rejects(
+    expect.poll(() => 'loading', { timeout: 150 }).toBe('ready'),
+    /toBe\("ready"\) failed/,
+  );
+});
+
+test('device tests: testFor marks them, the run hands them to the device runner a package registered', async () => {
+  const { registry, testFor } = await import('../src/project/registry.js');
+  const { runTests } = await import('../src/project/runner.js');
+  const { DEVICE_RUNNER } = await import('../src/project/outcome.js');
+  const r = registry();
+  r.file = 'tests/app.testsy.ts';
+  r.tests = [];
+  r.describe = [];
+  testFor('mobile')('opens the app', async () => {});
+  const [t] = r.tests;
+  r.file = null;
+  assert.equal(t!.kind, 'mobile');
+  const config = resolveConfig(
+    { app: { platform: 'android', id: 'com.example' } },
+    process.cwd(),
+    null,
+  );
+  const seen: string[] = [];
+  const g = globalThis as Record<symbol, unknown>;
+  const before = g[DEVICE_RUNNER];
+  g[DEVICE_RUNNER] = {
+    runOne: async (x: { id: string; title: string; file: string }) => (
+      seen.push(x.id),
+      {
+        id: x.id,
+        title: x.title,
+        file: x.file,
+        status: 'passed',
+        exit: 0,
+        attempts: 1,
+        ms: 1,
+        steps: [],
+        usage: { calls: 0, costUsd: 0 },
+        out: '',
+        cacheWritten: [],
+      }
+    ),
+  };
+  try {
+    const [res] = await runTests([t!], config);
+    assert.equal(res!.status, 'passed');
+    assert.deepEqual(seen, [t!.id]);
+  } finally {
+    g[DEVICE_RUNNER] = before;
+  }
+  assert.throws(
+    () => resolveConfig({ app: { platform: 'web', id: 'x' } } as never, process.cwd(), null),
+    /app.platform must be android or ios/,
+  );
+});

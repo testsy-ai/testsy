@@ -45,3 +45,30 @@ export function deviceModel(
   const chosen = modelFor(chooseModel(spec, env), env, { signal, capUsd: cap });
   return chosen ?? runModel(out, runId, cap, calls, signal);
 }
+
+// The test-file layer a device package builds its `test` on: the shared registry (its tests marked for its runner), the
+// exact checks, the replay cache, results and their classes, trace.md.
+export { testFor, type TestCase, type TestOptions } from './project/registry.js';
+export { expect, ExpectError, setExpectTimeout, type Expect } from './project/expect.js';
+export {
+  StepCache,
+  instantiate,
+  templatize,
+  type CacheEntry,
+  type CacheMode,
+} from './project/cache.js';
+export { runWithChecks, checkPassed } from './project/checks.js';
+export { traceMarkdown } from './project/trace.js';
+export { AgentError, type StepLog } from './project/agent-error.js';
+export {
+  accountOf,
+  issuedAccounts,
+  classify,
+  credentialFor,
+  DEVICE_RUNNER,
+  type DeviceRunner,
+  type ExitClass,
+  type Status,
+  type TestResult,
+} from './project/outcome.js';
+export type { ResolvedConfig, MobileApp } from './project/config.js';

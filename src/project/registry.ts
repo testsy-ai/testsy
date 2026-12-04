@@ -56,6 +56,8 @@ export interface TestCase {
   skip: boolean;
   only: boolean;
   tags: string[];
+  /** A device test (`test` from @testsy-ai/mobile): run by the device runner, with app, device and screen. */
+  kind?: 'mobile';
 }
 
 interface Registry {
@@ -82,7 +84,7 @@ function add(
   title: string,
   a: TestOptions | TestFn | string,
   b: TestFn | TestOptions | undefined,
-  mode: { skip?: boolean; only?: boolean },
+  mode: { skip?: boolean; only?: boolean; kind?: 'mobile' },
 ) {
   const r = registry();
   if (!r.file)
@@ -122,6 +124,7 @@ function add(
     skip: !!mode.skip,
     only: !!mode.only,
     tags,
+    ...(mode.kind ? { kind: mode.kind } : {}),
   });
 }
 
@@ -133,14 +136,28 @@ type TestApi = {
   skip: TestApi;
   describe: (title: string, a: TestOptions | (() => void), b?: () => void) => void;
 };
-const make = (mode: { skip?: boolean; only?: boolean }) =>
+const make = (mode: { skip?: boolean; only?: boolean; kind?: 'mobile' }) =>
   ((title: string, a: any, b?: any) => add(title, a, b, mode)) as unknown as TestApi;
 
 /** Declare a test. */
 export const test: TestApi = make({});
 test.only = make({ only: true });
 test.skip = make({ skip: true });
-test.describe = (title, a, b) => {
+test.describe = describe;
+
+/**
+ * The `test` of a device package (@testsy-ai/mobile): the same registry, describe blocks and options, its tests marked
+ * so the runner hands them to that package's runner. Typed by the package with its own context.
+ */
+export function testFor(kind: 'mobile'): TestApi {
+  const t = make({ kind });
+  t.only = make({ only: true, kind });
+  t.skip = make({ skip: true, kind });
+  t.describe = describe;
+  return t;
+}
+
+function describe(title: string, a: TestOptions | (() => void), b?: () => void) {
   const r = registry();
   const fn = (typeof a === 'function' ? a : b) as () => void;
   r.describe.push({ title, options: typeof a === 'function' ? {} : a });
@@ -149,4 +166,4 @@ test.describe = (title, a, b) => {
   } finally {
     r.describe.pop();
   }
-};
+}

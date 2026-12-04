@@ -20,17 +20,38 @@ import {
   twoFingerPaths,
   pointOf,
   dragEnd,
-  sliderFraction,
-  slidePoint,
-  SLIDE_MS,
 } from '../../surface.js';
 import * as touch from '../../device/touch-android.js';
 import * as android from '../../device/android.js';
 import { mapUiautomator } from './tree.js';
 import { AndroidHardware } from '../../device/hardware.js';
-import { readTree, treeHelperOn } from '../../device/tree-android.js';
 import { recipeOr } from '../../device/recipes.js';
 import { AppErrorWatch } from '../../device/app-errors.js';
+import {
+  clearOfKeyboard,
+  closeKeyboard,
+  focusedField,
+  keyboardTop,
+  retapIfKeyboardAte,
+  wordsOf,
+} from './keyboard.js';
+import { dumpScreen } from './dump.js';
+import {
+  adbText,
+  androidDoubleTap,
+  androidDrag,
+  androidPermission,
+  androidPick,
+  androidSlide,
+} from './gestures.js';
+export {
+  adbText,
+  androidDoubleTap,
+  androidDrag,
+  androidPermission,
+  androidPick,
+  androidSlide,
+} from './gestures.js';
 
 export type AdbSurfaceOptions = {
   serial: string;
@@ -64,8 +85,7 @@ export class AdbSurface implements Surface {
   readonly timings: Array<{ op: string; ms: number }> = [];
 
   private readonly hw: AndroidHardware;
-  private treeMisses = 0;
-  private treeHelperOff = false;
+  private treeState = { misses: 0, off: false };
   constructor(private readonly opts: AdbSurfaceOptions) {
     this.deviceId = opts.serial;
     this.hw = new AndroidHardware(opts.serial, opts.appId, async (text) => {
@@ -100,50 +120,9 @@ export class AdbSurface implements Surface {
     await this.hw.noteCalendar();
   }
 
-  /** `uiautomator dump`: try streaming to /dev/tty, then the sdcard file route. Retries on the "could not get idle state" failure. */
-  private async dump(): Promise<string> {
-    // QaTree first (fast, no idle wait); uiautomator when it cannot read the screen.
-    if (treeHelperOn() && !this.treeHelperOff) {
-      const x = await readTree(this.deviceId, {
-        windows: process.env.QA_ANDROID_TREE_WINDOWS === '1',
-      }).catch(() => null);
-      if (x) {
-        this.treeMisses = 0;
-        return x;
-      }
-      this.treeMisses++;
-      if (this.treeMisses >= 3) this.treeHelperOff = true;
-    }
-    let last = '';
-    // (5 tries: an Android 11 App info page opened by its intent gave three empty dumps in a row once, 2026-10-28)
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const r = await android.adb(
-        this.deviceId,
-        ['exec-out', 'uiautomator', 'dump', '/dev/tty'],
-        30_000,
-      );
-      let i = r.stdout.indexOf('<?xml');
-      if (r.code === 0 && i >= 0)
-        return r.stdout.slice(i).replace(/UI hierchary dumped to: \/dev\/tty\s*$/, '');
-      last = (r.stderr || r.stdout).trim().slice(0, 200);
-      const f = await android.adb(
-        this.deviceId,
-        ['shell', 'uiautomator', 'dump', '/sdcard/qa-ui.xml'],
-        30_000,
-      );
-      if (f.code === 0 && /dumped to/.test(f.stdout + f.stderr)) {
-        const c = await android.adb(
-          this.deviceId,
-          ['exec-out', 'cat', '/sdcard/qa-ui.xml'],
-          30_000,
-        );
-        i = c.stdout.indexOf('<?xml');
-        if (c.code === 0 && i >= 0) return c.stdout.slice(i);
-      }
-      last = (f.stderr || f.stdout).trim().slice(0, 200) || last;
-      await new Promise((res) => setTimeout(res, 500 + attempt * 300));
-    }
-    throw new Error(`uiautomator dump failed: ${last || 'no output'}`);
+  /** The screen's tree XML (dump.ts): QaTree, else uiautomator. */
+  private dump(): Promise<string> {
+    return dumpScreen(this.deviceId, this.treeState);
   }
 
   async observe(): Promise<Observation> {
@@ -160,6 +139,15 @@ export class AdbSurface implements Surface {
     };
     index(mapped.root);
     const screen = await android.foregroundActivity(this.deviceId);
+    // With a field focused, where the keyboard's top edge is: the tree lists what the keyboard covers as if it were not
+    // there (the window is not resized), and a tap there lands on a key (act: clearOfKeyboard).
+    // (also while a field was typed into or tapped and no read since showed the keyboard down: the focused field can be
+    // the one the keyboard covers, and then the tree does not list it)
+    this.kbTop =
+      mapped.keyboardVisible || focusedField(mapped.root) || this.fieldTouched
+        ? await keyboardTop(this.deviceId)
+        : null;
+    if (this.kbTop === null) this.fieldTouched = false;
     const obs: Observation = {
       screenKey: `${this.opts.appId}/${screen ?? ''}#${mapped.treeHash}`,
       app: {
@@ -168,7 +156,7 @@ export class AdbSurface implements Surface {
         screen,
       },
       viewport: this.vp,
-      keyboardVisible: mapped.keyboardVisible,
+      keyboardVisible: mapped.keyboardVisible || this.kbTop !== null,
       tree: mapped.root,
       capturedAt: new Date().toISOString(),
     };
@@ -176,6 +164,21 @@ export class AdbSurface implements Surface {
     if (outside) obs.outside = outside;
     this.timings.push({ op: 'observe', ms: Date.now() - t });
     return obs;
+  }
+
+  /** The keyboard's top edge at the last observation (null: no keyboard). */
+  private kbTop: number | null = null;
+  /** A field was typed into or tapped since the keyboard was last seen down. */
+  private fieldTouched = false;
+  /** A target under the keyboard: closed first, the screen read again, the same element found there (keyboard.ts). */
+  private clearOfKeyboard(n: UiNode): Promise<UiNode> {
+    return clearOfKeyboard(n, {
+      deviceId: this.deviceId,
+      kbTop: this.kbTop,
+      centre: (x) => this.centre(x),
+      shell: (a) => this.shell(a),
+      observe: () => this.observe(),
+    });
   }
 
   private node(ref: string): UiNode {
@@ -197,22 +200,49 @@ export class AdbSurface implements Surface {
     let error: string | undefined;
     let fact: string | undefined;
     try {
+      // A swipe, scroll or drag with the keyboard up would start or end on its keys: the keyboard is closed first.
+      if (
+        (action.kind === 'swipe' || action.kind === 'scrollTo' || action.kind === 'drag') &&
+        (this.kbTop !== null || this.fieldTouched) &&
+        (await keyboardTop(this.deviceId)) !== null
+      ) {
+        await closeKeyboard(this.deviceId, (a) => this.shell(a));
+        this.kbTop = null;
+        this.fieldTouched = false;
+      }
+      if (
+        action.kind === 'type' ||
+        action.kind === 'typeFocused' ||
+        action.kind === 'clear' ||
+        (action.kind === 'tap' && /field/.test(this.nodes.get(action.ref)?.role ?? ''))
+      )
+        this.fieldTouched = true;
       switch (action.kind) {
         case 'tapAt': {
           const p = pointOf({ x: action.x, y: action.y }, this.vp, (r) => this.node(r));
           await this.tapPoint(p, action);
           break;
         }
-        case 'tap':
-          await this.tapPoint(this.centre(this.node(action.ref)), action);
+        case 'tap': {
+          const n = await this.clearOfKeyboard(this.node(action.ref)),
+            kb = this.kbTop !== null && !/field/.test(n.role),
+            before = kb ? wordsOf(this.nodes.values()) : '';
+          await this.tapPoint(this.centre(n), action);
+          if (kb && !action.long && !action.double && !action.fingers && !action.taps)
+            fact = await retapIfKeyboardAte(n, before, {
+              deviceId: this.deviceId,
+              observe: () => this.observe(),
+              tap: (x) => this.tapPoint(this.centre(x), action),
+            });
           break;
+        }
         case 'typeFocused': {
           await this.shell(['input', 'text', adbText(action.text)]);
           if (action.submit) await this.shell(['input', 'keyevent', String(KEY.enter)]);
           break;
         }
         case 'type': {
-          const c = this.centre(this.node(action.ref));
+          const c = this.centre(await this.clearOfKeyboard(this.node(action.ref)));
           await this.shell(['input', 'tap', String(c.x), String(c.y)]);
           await this.shell(['input', 'keyevent', String(KEY.moveEnd)]);
           await this.shell(['input', 'text', adbText(action.text)]);
@@ -220,7 +250,7 @@ export class AdbSurface implements Surface {
           break;
         }
         case 'clear': {
-          const n = this.node(action.ref);
+          const n = await this.clearOfKeyboard(this.node(action.ref));
           const c = this.centre(n);
           await this.shell(['input', 'tap', String(c.x), String(c.y)]);
           await this.shell(['input', 'keyevent', String(KEY.moveEnd)]);
@@ -428,100 +458,4 @@ export class AdbSurface implements Surface {
     await this.log?.stop();
     await this.hw.restore();
   }
-}
-
-type Px = { x: number; y: number };
-type Shell = (args: string[]) => Promise<unknown>;
-const r = (v: number) => String(Math.round(v));
-/** Two taps < 300 ms apart: raw touch events (two `input tap` processes can land too far apart to count); `input
- *  tap` twice as the fallback when the touchscreen cannot be written. Shared with the Maestro adapter. */
-export async function androidDoubleTap(
-  serial: string,
-  viewport: { w: number; h: number },
-  p: Px,
-  shell: Shell,
-) {
-  try {
-    await touch.doubleTap(serial, p);
-  } catch {
-    await shell(['input', 'tap', r(p.x), r(p.y), ';', 'input', 'tap', r(p.x), r(p.y)]);
-  }
-}
-/** Hold = long-press-then-drag (raw events; `input draganddrop` as the fallback). Without hold: a steady 700 ms stroke
- *  with timestamps set by us (QaTouch), so whether it dismisses a sheet or flings a list does not depend on the load:
- *  `input swipe` stamps its events when sent, and the same share-sheet drag closed it on one run and not the next
- *  (a1102 dialogs-share). `input swipe` only when the helper fails. */
-export async function androidDrag(
-  serial: string,
-  viewport: { w: number; h: number },
-  a: Px,
-  b: Px,
-  hold: boolean,
-  shell: Shell,
-  via?: Px[],
-) {
-  if (via?.length) {
-    await touch.stroke(serial, [a, ...via, b], hold);
-    return;
-  } // a freehand stroke through every point
-  if (!hold) {
-    try {
-      await touch.fling(serial, a, b, 700, 24);
-    } catch {
-      await shell(['input', 'swipe', r(a.x), r(a.y), r(b.x), r(b.y), '700']);
-    }
-    return;
-  }
-  try {
-    await touch.drag(serial, a, b, true);
-  } catch {
-    await shell(['input', 'draganddrop', r(a.x), r(a.y), r(b.x), r(b.y), '1500']);
-  }
-}
-/** A number picker / wheel on Android is an editable field between two buttons: type the value into it. */
-export async function androidPick(n: Pick<UiNode, 'bounds'>, value: string, shell: Shell) {
-  const c = { x: n.bounds.x + n.bounds.w / 2, y: n.bounds.y + n.bounds.h / 2 };
-  await shell(['input', 'tap', r(c.x), r(c.y)]);
-  await shell(['input', 'keyevent', '123']);
-  await shell(['input', 'keyevent', ...Array(12).fill('67')]);
-  await shell(['input', 'text', adbText(value)]);
-  await shell(['input', 'keyevent', '66']);
-}
-/** Android sliders (SeekBar, Material and Compose sliders) jump to a tap on the track; when the current position is
- *  readable the thumb is dragged there instead (sliders that only follow the thumb). */
-export async function androidSlide(
-  serial: string,
-  viewport: { w: number; h: number; scale?: number },
-  n: Pick<UiNode, 'bounds' | 'value' | 'attrs'>,
-  to: number,
-  shell: Shell,
-) {
-  // SeekBar / Material / Compose sliders inset their track by ~16 dp on each side (the thumb's room).
-  const inset = viewport.scale ? 16 * viewport.scale : undefined,
-    target = slidePoint(n.bounds, to, inset),
-    now = sliderFraction(n);
-  if (now === null) {
-    await shell(['input', 'tap', r(target.x), r(target.y)]);
-    return;
-  }
-  const from = slidePoint(n.bounds, now, inset);
-  await shell(['input', 'swipe', r(from.x), r(from.y), r(target.x), r(target.y), String(SLIDE_MS)]);
-}
-
-/** `input text` needs spaces as %s and shell metacharacters escaped. */
-export function adbText(s: string): string {
-  return s.replace(/([\\"'`$&|;<>()])/g, '\\$1').replace(/ /g, '%s');
-}
-
-const PERMS: Record<string, string> = {
-  location: 'android.permission.ACCESS_FINE_LOCATION',
-  camera: 'android.permission.CAMERA',
-  microphone: 'android.permission.RECORD_AUDIO',
-  notifications: 'android.permission.POST_NOTIFICATIONS',
-  contacts: 'android.permission.READ_CONTACTS',
-  photos: 'android.permission.READ_MEDIA_IMAGES',
-  calendar: 'android.permission.READ_CALENDAR',
-};
-export function androidPermission(name: string): string {
-  return PERMS[name] ?? name;
 }

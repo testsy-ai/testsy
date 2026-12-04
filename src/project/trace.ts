@@ -1,5 +1,5 @@
 /** trace.md: one test's run in plain text, written for a person or an agent fixing it: error, steps, page at failure. */
-import type { TestResult } from './runner.js';
+import type { TestResult } from './outcome.js';
 
 const mark = (s: string) => (s === 'passed' ? '✓' : '✗');
 export function traceMarkdown(

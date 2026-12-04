@@ -55,7 +55,6 @@ import {
   type ReadyDevice,
 } from '../device/manager.js';
 import * as ios from '../device/ios-sim.js';
-import * as iosPool from '../device/ios-pool.js';
 import {
   appExecutable,
   currentCategories,
@@ -64,7 +63,6 @@ import {
   type SlimReport,
 } from '../device/ios-slim.js';
 import * as android from '../device/android.js';
-import * as androidPool from '../device/snapshots.js';
 import { buildMobileReport, renderHtml } from '../report/qa-report.js';
 import { run } from '../util/exec.js';
 import {
@@ -120,6 +118,16 @@ import {
 import { ScreenIndex } from './screen.js';
 import { isAppFailure, type AppError } from '../device/app-errors.js';
 import { WarmReplayer, buildHash, loadMobileLock, resolveSignature, signatureOf } from './warm.js';
+import { heldStill, launchWithRetries, startStep } from './start.js';
+import { Infra, actorPhone } from './actor-phone.js';
+import {
+  ACT_STEP_NOTE,
+  actDecisionJsonSchema,
+  actDecisionSchema,
+  fromActDecision,
+  shownProof,
+  type ActDecision,
+} from './act-step.js';
 
 const flat = (n: UiNode): UiNode[] => [n, ...(n.children ?? []).flatMap(flat)];
 /** An element whose centre is not on the screen at all (a row below the bottom edge, a carousel page beside it). */
@@ -193,6 +201,9 @@ export type BrainOptions = {
   adapterOverride?: 'axe' | 'maestro' | 'adb';
   /** Warm run: path to a lock compiled from a passed cold run (`compile-lock`). */ lock?: string;
   /** External stop (SIGINT from the runner): the run ends after the current step with the evidence so far. */ signal?: AbortSignal;
+  /** A step of a test file (agent.act): the device is the test's, the app is already open on the screen the test brought it to; no reset, no launch, no egress or start orientation. */ attach?: {
+    dev: ReadyDevice;
+  };
   /** Leave rendering (overlay, review video, captions) for `render --run <dir>` (a container, after the runner uploaded the run). */ renderLater?: boolean;
 };
 
@@ -236,6 +247,7 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
   const screens: RunResult['screens'] = [];
   const captures: Capture[] = [];
   const checks = new Map<string, Check>();
+  let firstObs: Observation | null = null;
   let journal: string[] = [];
   let turns: TurnRecord[] = []; // swapped per actor (actors.ts)
   let actors: ActorState[] = [];
@@ -493,12 +505,12 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
     // Evidence (brain/verify-images.ts): each assigned id's capture screenshots and the screens after and before its
     // tagged actions, shared out fairly; then the other captures (the verifier decides relevance). Up to 12 images for a
     // few ids when the model's copies are shrunk (brain/model.ts: 12 at 1400 px cost less than 4 did at native size), 8 at
-    // native; a final check of many ids gets two per id, up to twice that.
+    // native; a final check of many ids gets two per id, up to twice that. A test file's step (attach: one goal) gets 4.
     const done = steps.filter((st) => st.kind === 'act' && st.status === 'done');
     const pick = pickVerifyImages({
       ids,
       current: current.id,
-      base: modelImageHeight() > 0 && modelImageHeight() <= 1600 ? 12 : 8,
+      base: opts.attach ? 4 : modelImageHeight() > 0 && modelImageHeight() <= 1600 ? 12 : 8,
       captures,
       steps: done.map((st) => ({
         id: st.id,
@@ -625,6 +637,8 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
   let replay: WarmReplayer | null = opts.lock
     ? new WarmReplayer(loadMobileLock(opts.lock, req))
     : null;
+  const lockShown = replay?.lock.shown;
+  let shown: string[] | undefined;
   // Run mode decided when the lock was compiled: a cold-only lock is not replayed (the run plans and drives cold).
   let modeNote: string | null = null;
   if (replay && replay.lock.mode.recommend === 'cold-only') {
@@ -718,8 +732,12 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
     ? { lockId: replay.lock.id, coldRunId: replay.lock.coldRunId, steps: replay.lock.steps.length }
     : null;
   try {
-    dev = await ensureDevice({ ...req, adapter: opts.adapterOverride ?? req.adapter }, log);
-    log(`device ${dev.name} (${dev.deviceId}) via ${dev.adapter}`);
+    dev =
+      opts.attach?.dev ??
+      (await ensureDevice({ ...req, adapter: opts.adapterOverride ?? req.adapter }, log));
+    log(
+      `device ${dev.name} (${dev.deviceId}) via ${dev.adapter}${opts.attach ? " (the test's)" : ''}`,
+    );
     // 1. Plan from the request only (no screen yet).
     if (replay) {
       plan = replay.lock.plan;
@@ -761,7 +779,26 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
           responseSchema: planJsonSchema(planSchema),
         });
       }
-    } else
+    }
+    // A step of a test file (agent.act) is one goal from the screen the test is on: its checklist is that goal, with no
+    // planning call; the verifier still confirms it from the screens before the step passes.
+    else if (opts.attach)
+      plan = validatePlan(
+        {
+          obligations: [
+            {
+              id: 'goal',
+              kind: 'action',
+              requirement: req.scenario,
+              sourceQuote: req.scenario.split('\n')[0]!,
+              phase: 'final',
+              dependsOn: [],
+            },
+          ],
+        },
+        req.scenario,
+      );
+    else
       plan = await requestValidPlan(ask, MOBILE_PLAN_PROMPT, req.scenario, {
         originalRequest: req.scenario,
         responseSchema: planJsonSchema(planSchema),
@@ -896,120 +933,17 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
     const lentOut = new Set<string>(); // allocated phones already given to an actor
     const ensureInstance = async (a: ActorState) => {
       if (a.isolation !== 'instance' || a.surface) return;
-      const lent = allocated.find((d) => d.poolDevice && !lentOut.has(d.poolDevice));
-      if (lent?.poolDevice) lentOut.add(lent.poolDevice);
-      let udid: string;
-      if (req.platform === 'android') {
-        // Android: the sibling slot's pool emulator (allocated by the control plane; its serial is the slot's poolDevice)
-        // is reset in place to "clean + this build" (snapshots.resetToBuild) and used as the actor's phone. The slot starts
-        // a fresh emulator for its own next job, so nothing is left to restore. No ad-hoc second emulator: a fleet job
-        // declares "devices: 2" instead.
-        if (!lent?.poolDevice)
-          throw new Infra(
-            `actor ${a.name} needs its own phone but this job was allocated ${1 + allocated.length}: set the test's "devices" to 2 so the allocator lends a sibling slot's emulator`,
-          );
-        const serial = lent.poolDevice;
-        if (!(await android.listDevices()).some((x) => x.serial === serial && x.state === 'device'))
-          throw new Infra(
-            `actor ${a.name}: the allocated emulator ${serial} (slot ${lent.runner}) is not running on this host`,
-          );
-        log(`actor ${a.name}: allocated emulator ${serial} (slot ${lent.runner})`);
-        if (req.build) {
-          try {
-            log(`actor ${a.name}: ${await androidPool.resetToBuild(serial, req.build, log)}`);
-          } catch (e) {
-            log(
-              `actor ${a.name}: snapshot reset failed (${(e as Error).message}); installing ${req.build} in place`,
-            );
-            await android.install(serial, req.build);
-            await android.waitOnline(serial);
-          }
-        }
-        await android.prepareForRun(serial);
-        const model = (
-            await android.adb(serial, ['shell', 'getprop', 'ro.product.model'], 10_000)
-          ).stdout.trim(),
-          sdk = (
-            await android.adb(serial, ['shell', 'getprop', 'ro.build.version.sdk'], 10_000)
-          ).stdout.trim();
-        const d: ReadyDevice = {
-          platform: 'android',
-          deviceId: serial,
-          name: `${model} · API ${sdk}`,
-          adapter: dev!.adapter,
-          viewport: dev!.viewport,
-        };
-        const sf = createSurface(req, d);
-        await sf.ready();
-        const l = await sf.act({
-          kind: 'launch',
-          appId: req.appId,
-          reset: false,
-          permissions: req.launch.permissions,
-          args: req.launch.args,
-          env: req.launch.env,
-          extras: req.launch.extras,
-          activity: req.launch.activity,
-        });
-        if (!l.applied)
-          throw new Infra(`actor ${a.name}: launch on its emulator failed: ${l.error}`);
-        await new Promise((r) => setTimeout(r, 1500));
-        a.device = d;
-        a.surface = sf;
-        extraDevices.push({ actor: a.name, deviceId: serial, name: d.name });
-        return;
-      }
-      if (lent?.poolDevice) {
-        const sim = (await ios.listSimulators()).find(
-          (x) => x.name === lent.poolDevice && x.isAvailable,
-        );
-        if (!sim)
-          throw new Infra(
-            `actor ${a.name}: the allocated phone ${lent.poolDevice} (slot ${lent.runner}) is not on this host`,
-          );
-        udid = sim.udid;
-        log(`actor ${a.name}: allocated phone ${lent.poolDevice} (slot ${lent.runner})`);
-        iosPool.markUsed(udid); // that slot replaces its phone before its next job
-      } else if (process.env.QA_ALLOW_ADHOC_INSTANCE === '1') {
-        const name = `qa-actor-${a.name}`;
-        log(`actor ${a.name}: fresh simulator ${name} (ad-hoc instance; development only)`);
-        udid = await iosPool.freshPhone(name, log, { scenario: req.scenario, build: req.build });
-      } else
-        throw new Infra(
-          `actor ${a.name} needs its own phone but this job was allocated ${1 + allocated.length}: set the test's "devices" to 2 so the allocator holds a second slot`,
-        );
-      const sim = (await ios.listSimulators()).find((x) => x.udid === udid);
-      if (!sim) throw new Infra(`simulator ${udid} for actor ${a.name} is not listed`);
-      if (sim.state !== 'Booted') await ios.boot(udid);
-      const d: ReadyDevice = {
-        platform: 'ios',
-        deviceId: udid,
-        name: `${sim.name} · ${sim.runtime.split('.').pop()}`,
+      const r = await actorPhone(a, {
+        req,
+        allocated,
+        lentOut,
+        log,
         adapter: dev!.adapter,
         viewport: dev!.viewport,
-      };
-      if (req.build) {
-        log(`actor ${a.name}: installing ${req.build}`);
-        await ios.install(udid, req.build);
-      }
-      const sf = createSurface(req, d);
-      await sf.ready();
-      const l = await sf.act({
-        kind: 'launch',
-        appId: req.appId,
-        reset: false,
-        permissions: req.launch.permissions,
-        args: req.launch.args,
-        env: req.launch.env,
-        extras: req.launch.extras,
-        activity: req.launch.activity,
       });
-      if (!l.applied)
-        throw new Infra(`actor ${a.name}: launch on its simulator failed: ${l.error}`);
-      await new Promise((r) => setTimeout(r, 1500));
-      a.device = d;
-      a.surface = sf;
-      extraDevices.push({ actor: a.name, deviceId: udid, name: d.name });
+      a.device = r.device;
+      a.surface = r.surface;
+      extraDevices.push({ actor: a.name, deviceId: r.device.deviceId, name: r.device.name });
     };
     // Whether the active actor has been on the app's own screen since it was switched in (it starts there).
     let inAppSinceSwitch = true;
@@ -1057,7 +991,7 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
       placedFiles = await placeFiles(dev.platform, dev.deviceId, req.files, log);
     // Egress (proxy manager, via the runner): the exit's timezone, language and location on the device; iOS gets them as
     // launch arguments/environment of the app, so every relaunch keeps them.
-    const egressPlan = loadPublicEgress();
+    const egressPlan = opts.attach ? null : loadPublicEgress();
     if (egressPlan) {
       const fp = await applyFingerprint(dev.platform, dev.deviceId, req.appId, egressPlan, log);
       if (fp.launchArgs.length) req.launch.args = [...(req.launch.args ?? []), ...fp.launchArgs];
@@ -1080,7 +1014,7 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
     await s.ready();
     // The starting orientation once more now that the adapter is connected: Maestro's driver puts an Android device back
     // in its own orientation when it starts (a1105: set after the reset, the phone still ran in portrait).
-    if (req.device.orientation) await applyStartOrientation(req, dev, log);
+    if (req.device.orientation && !opts.attach) await applyStartOrientation(req, dev, log);
     // Live view (runner jobs): ≤ 4 fps frames, paused while an action is sent; nothing stored.
     const lc = liveConfig();
     if (lc) {
@@ -1098,61 +1032,24 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
       await s.startVideo(path.join(out, 'video/run.mp4'));
       videoStartedAt = videoZero = Date.now();
     } // startVideo resolves once the recorder is really recording
-    // The emulator's adb transport can still report "device offline" for a few seconds right after the reset's install
-    // even though get-state said "device": retry the launch a few times before calling the device unavailable.
-    let launch = await s.act({
-      kind: 'launch',
-      appId: req.appId,
-      reset: false,
-      permissions: req.launch.permissions,
-      args: req.launch.args,
-      env: req.launch.env,
-      extras: req.launch.extras,
-      activity: req.launch.activity,
-    });
-    for (
-      let attempt = 1;
-      !launch.applied &&
-      /offline|unreachable|not found|no devices/i.test(launch.error ?? '') &&
-      attempt <= 4;
-      attempt++
-    ) {
-      log(`launch: ${launch.error?.slice(0, 80)} — retrying in 5 s (${attempt}/4)`);
-      await new Promise((r) => setTimeout(r, 5000));
-      launch = await s.act({
-        kind: 'launch',
-        appId: req.appId,
-        reset: false,
-        permissions: req.launch.permissions,
-        args: req.launch.args,
-        env: req.launch.env,
-        extras: req.launch.extras,
-        activity: req.launch.activity,
-      });
+    if (opts.attach) steps.push(startStep(true));
+    else {
+      const launch = await launchWithRetries(s, req, log);
+      actions++;
+      if (!launch.applied) throw new Infra(`launch failed: ${launch.error}`);
+      // (and once more after the launch: Maestro's launchApp, used when permissions are set, may put the device back too;
+      // an iPhone turns only once the app is in front)
+      if (req.device.orientation) await applyStartOrientation(req, dev, log, true);
+      await new Promise((r) => setTimeout(r, 1500));
+      steps.push(startStep(false));
     }
-    actions++;
-    if (!launch.applied) throw new Infra(`launch failed: ${launch.error}`);
-    // (and once more after the launch: Maestro's launchApp, used when permissions are set, may put the device back too;
-    // an iPhone turns only once the app is in front)
-    if (req.device.orientation) await applyStartOrientation(req, dev, log, true);
-    await new Promise((r) => setTimeout(r, 1500));
-    steps.push({
-      id: 'step-00',
-      index: 0,
-      kind: 'act',
-      label: 'launch',
-      status: 'done',
-      requirements: [],
-      action: { kind: 'launch' },
-      at: new Date().toISOString(),
-      ms: 0,
-    });
     main = mainDevice();
 
     // Apps reopen where they were left (iOS state restoration, a task kept by Android): Photos came back on a photo with
     // its Info open, Contacts on a contact card (device-pack mapping). Before a replay, a screen off the saved route is
-    // walked back — the screen's own Back / Close / Cancel / Done (Android: the back key) — up to three times.
-    if (replay && !replay.onRoute(await s.observe())) {
+    // walked back — the screen's own Back / Close / Cancel / Done (Android: the back key) — up to three times. Never in a
+    // test file's step: the test brought the app to its screen (a replay walked out of e2e's Async States).
+    if (replay && !opts.attach && !replay.onRoute(await s.observe())) {
       for (let k = 0; k < 3; k++) {
         const o = await s.observe();
         if (replay.onRoute(o)) break;
@@ -1177,11 +1074,14 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
         await new Promise((res) => setTimeout(res, 1200));
       }
     }
+    if (replay && opts.attach) await heldStill(s); // (a replay's first action waits for the screen the test opened)
 
     // 3. The loop.
     let feedback: Record<string, unknown> = {
       lastAction: null,
-      note: 'app launched by the engine',
+      note: opts.attach
+        ? 'the app is open on the screen the test brought it to; start from here'
+        : 'app launched by the engine',
     };
     let looksSinceAct = 0;
     let lastActCheckpoint = false; // observations since the last action; whether the controller marked it as one whose outcome matters
@@ -1213,6 +1113,7 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
     let tapNotificationRefusals = 0;
     let openAppRefusals = 0;
     let stopToFinishDone = false;
+    let replayHandOff = false;
     const labelNudged = new Set<string>();
     let stopScrollDone = false;
     const scrolledScreens = new Set<string>();
@@ -1242,6 +1143,7 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
         break;
       }
       const cur = await observe();
+      firstObs ??= cur.obs;
       const view = describeForModel(cur.obs);
       const treeHash = cur.obs.screenKey.split('#').pop() ?? '';
       const justBack = !!prevOutside && !cur.obs.outside;
@@ -1829,13 +1731,13 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
         // (older turns carry their own progress map and limits, stale by now and repeated six times per call: dropped;
         // currentRecord has the live ones)
         conversation: {
-          journal: journal.slice(-40),
-          turns: turns.slice(-6).map((t) => {
+          ...(opts.attach ? {} : { journal: journal.slice(-40) }),
+          turns: (opts.attach ? turns : turns.slice(-6)).map((t) => {
             const { progress: _p, limits: _l, ...u } = t.user as Record<string, unknown>;
             return { ...t, user: u };
           }),
           currentRecord: record,
-        },
+        }, // a test file's step (attach) sends every earlier turn as it was sent, so the provider reads them from its prompt cache
         // (outside the app no element list — except a system sheet's own controls read through XCTest, frames checked by
         // point reads: qg1102 UIKit iPhone 18 Share, the sheet's Close button was listed as rs1 at 342,404 43×45, but the
         // tester only had the grid; cell 42's centre fell 12 pt below the button, and the close-up's cell landed in Copy,
@@ -1877,6 +1779,7 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
       };
       let decision: Decision;
       let source: 'model' | 'warm' = 'model';
+      let lean: ActDecision | null = null;
       if (proposal?.kind === 'wait') {
         log(`warm wait: ${proposal.reason}`);
         replay!.events.push(`${cur.id}: wait — ${proposal.reason}`);
@@ -1937,17 +1840,26 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
           promptChars: controlPrompt.length,
           inputChars: JSON.stringify(input).length,
         });
+        const shots =
+          wantVision && cur.shotPath
+            ? [{ id: cur.id, path: gridPath ?? path.join(out, cur.shotPath) }]
+            : [];
+        // A test file's step answers the lean {note, next} (act-step.ts); the rest of a decision takes neutral values.
         try {
-          decision = decisionSchema.parse(
-            await ask(
-              controlPrompt,
-              { ...input, ...warmInput },
-              'decide',
-              wantVision && cur.shotPath
-                ? [{ id: cur.id, path: gridPath ?? path.join(out, cur.shotPath) }]
-                : [],
-            ),
-          );
+          if (opts.attach) {
+            lean = actDecisionSchema.parse(
+              await ask(
+                controlPrompt + ACT_STEP_NOTE,
+                { ...input, responseSchema: actDecisionJsonSchema(), ...warmInput },
+                'decide',
+                shots,
+              ),
+            );
+            decision = fromActDecision(lean);
+          } else
+            decision = decisionSchema.parse(
+              await ask(controlPrompt, { ...input, ...warmInput }, 'decide', shots),
+            );
         } catch (e) {
           log(`decision invalid: ${(e as Error).message.replace(/\s+/g, ' ').slice(0, 200)}`);
           feedback = {
@@ -1995,7 +1907,9 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
       turns.push({
         user: record,
         assistant:
-          source === 'warm' ? { ...decision, source: 'warm replay (no model call)' } : decision,
+          source === 'warm'
+            ? { ...decision, source: 'warm replay (no model call)' }
+            : (lean ?? decision),
       });
       if (source === 'model') screenIndex.name(cur.template, decision.state.screen);
       // The controller judges the previous action's effect on this screen: the report's per-step effect (as web).
@@ -2847,6 +2761,7 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
           }
           // A replay acts faster than the model thinks; give RN/WebView screens the settle time a cold run got for free.
           // Outside the app the next screenshot is what the controller acts on: let animations (a switch, a sheet) finish.
+          // (a replay: 600 ms, not 1500 — a next step whose target is not on the screen yet waits for it anyway, 1.5 s at a time)
           await timed(
             'engine:settle-wait',
             () =>
@@ -2856,7 +2771,7 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
                   action.kind === 'launch'
                     ? 1500
                     : source === 'warm'
-                      ? 1500
+                      ? 600
                       : cur.obs.outside
                         ? 1200
                         : 500,
@@ -3514,6 +3429,27 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
           };
         }
       } else if (next.type === 'finish') {
+        // A test file's step whose finish quotes the goal on the screen ends without the verifier (act-step.ts).
+        // A replay checks the texts its recording's finish quoted.
+        const quoted =
+          lean?.next.type === 'finish'
+            ? lean.next.shown
+            : source === 'warm'
+              ? lockShown
+              : undefined;
+        if (opts.attach && quoted?.length) {
+          const proof = shownProof(quoted, cur.obs, firstObs);
+          if (proof) {
+            checks.set('goal', {
+              id: 'goal',
+              status: 'verified',
+              reason: proof,
+              sources: [cur.id],
+            });
+            shown = quoted;
+            log(`finish: ${proof}`);
+          }
+        }
         const pending = plan.obligations
           .map((o) => o.id)
           .filter((id) => checks.get(id)?.status !== 'verified');
@@ -3545,6 +3481,37 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
             c.status === 'agent_error' ||
             (redo && c.status === 'mismatch'),
         );
+        // A test file's step replayed without reaching its goal (a tap the app dropped): the model takes over, once.
+        if (
+          opts.attach &&
+          source === 'warm' &&
+          !replayHandOff &&
+          result.some((c) => c.status === 'mismatch') &&
+          calls() < req.limits.maxModelCalls - 3
+        ) {
+          replayHandOff = true;
+          const why = result
+            .filter((c) => c.status !== 'verified')
+            .map((c) => c.reason)
+            .join('; ')
+            .slice(0, 400);
+          for (const c of result) checks.delete(c.id);
+          feedback = {
+            lastAction: { step: stepId, kind: 'finish' },
+            finishRejected: true,
+            note: `the recorded steps were replayed and the goal is not done yet (${why}): continue from this screen until it is`,
+          };
+          log(`${stepId} replay did not reach the goal; the controller takes over`);
+          if (replay) {
+            replay.events.push(`${cur.id}: replay ended without the goal; controller takes over`);
+            replay.record('abandoned', replay.step?.id ?? cur.id, {
+              why: 'replay ended without the goal',
+            });
+            warmSummary = summarizeWarm();
+            replay = null;
+          }
+          continue;
+        }
         if (!redo && result.some((c) => c.status === 'mismatch')) {
           category = 'assertion_failure';
           error = result
@@ -3931,6 +3898,7 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
     schemaVersion: 1,
     engine: 'v11-mobile',
     runId,
+    ...(shown ? { shown } : {}),
     startedAt: startedAt.toISOString(),
     finishedAt: finishedAt.toISOString(),
     durationMs: finishedAt.getTime() - startedAt.getTime(),
@@ -4077,5 +4045,3 @@ export async function runBrain(req: MobileRequest, opts: BrainOptions): Promise<
   if (recorded) log('render: left for later (render --run <dir>)');
   return result;
 }
-
-class Infra extends Error {}

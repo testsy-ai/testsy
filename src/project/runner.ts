@@ -9,67 +9,28 @@ import { randomBytes } from 'node:crypto';
 import { chromium, type Browser } from 'playwright';
 import type { Ask } from '../model/ask.js';
 import { resolveDevice } from '../data/device.js';
-import { Agent, AgentError, type StepLog } from './agent.js';
+import { Agent, type StepLog } from './agent.js';
 import { StepCache, type CacheMode } from './cache.js';
 import type { ResolvedConfig } from './config.js';
-import { expect, ExpectError, setExpectTimeout } from './expect.js';
+import { expect, setExpectTimeout } from './expect.js';
 import { projectModel, scriptedModel, type ModelHandle } from './model.js';
 import type { TestCase, TestContext } from './registry.js';
 import { snapshot } from './snapshot.js';
 import { traceMarkdown } from './trace.js';
 import { runPlain, type PlainDeps } from './plain.js';
 import { runWithChecks } from './checks.js';
-import { readFileSync } from 'node:fs';
-import { registerSecret } from '../common/redact.js';
+import {
+  accountOf,
+  classify,
+  credentialFor,
+  deviceRunner,
+  type ExitClass,
+  type Status,
+  type TestResult,
+} from './outcome.js';
 
-/** Passwords handed out by credentialFor, with the account they belong to (see accountOf). */
-const issued = new Map<string, { name: string; username: string }>();
-/** The account whose password this value is, when a test passes `credential(name).password` on as a param. */
-export const accountOf = (value: string) => issued.get(value);
+export { accountOf, classify, credentialFor, type ExitClass, type Status, type TestResult };
 
-/** A sign-in account from QA_CREDENTIALS_FILE; its password is redacted from everything the run writes. */
-export function credentialFor(
-  name: string,
-  env = process.env,
-): { username: string; password: string } {
-  if (!env.QA_CREDENTIALS_FILE)
-    throw Error(
-      `credential("${name}") needs QA_CREDENTIALS_FILE: a JSON list of { name, username, password } outside the repo`,
-    );
-  const list = JSON.parse(readFileSync(env.QA_CREDENTIALS_FILE, 'utf8')) as {
-    name: string;
-    username: string;
-    password: string;
-  }[];
-  const c = list.find((x) => x.name === name);
-  if (!c)
-    throw Error(
-      `No credential named "${name}" in QA_CREDENTIALS_FILE (has: ${list.map((x) => x.name).join(', ')})`,
-    );
-  registerSecret(c.password);
-  issued.set(c.password, { name: c.name, username: c.username });
-  return { username: c.username, password: c.password };
-}
-
-export type Status = 'passed' | 'failed' | 'timedOut' | 'skipped' | 'interrupted';
-/** Exit classes, as e2e: 0 passed, 1 test failure, 2 config/credential/policy, 3 infrastructure, 4 internal, 130 interrupted. */
-export type ExitClass = 0 | 1 | 2 | 3 | 4 | 130;
-export interface TestResult {
-  id: string;
-  title: string;
-  file: string;
-  status: Status;
-  code?: string;
-  error?: string;
-  exit: ExitClass;
-  attempts: number;
-  ms: number;
-  steps: StepLog[];
-  usage: { calls: number; costUsd: number | null };
-  out: string;
-  cacheWritten: string[];
-  flaky?: boolean;
-}
 export interface RunnerOptions {
   headed?: boolean;
   retries?: number;
@@ -87,26 +48,6 @@ export interface RunnerOptions {
   compile?: PlainDeps['compile'];
   signal?: AbortSignal;
   onResult?: (r: TestResult) => void;
-}
-
-/** What kind of failure an error is: a test failure (1), the setup (2), the app or the model provider (3), Testsy (4). */
-export function classify(e: unknown): { code: string; exit: ExitClass } {
-  const s = String(e);
-  if (e instanceof AgentError) return { code: e.code, exit: 1 };
-  if (e instanceof ExpectError) return { code: 'EXPECT_FAILED', exit: 1 };
-  if (/API_KEY missing|QA_MODEL_PROTOCOL|needs QA_MODEL|Model setting/.test(s))
-    return { code: 'MODEL_NOT_CONFIGURED', exit: 2 };
-  if (/budget would be exceeded|call limit|Run budget/i.test(s))
-    return { code: 'BUDGET_EXCEEDED', exit: 2 };
-  if (/net::ERR_|ECONNREFUSED|ENOTFOUND|ERR_NAME_NOT_RESOLVED/.test(s))
-    return { code: 'APP_UNREACHABLE', exit: 3 };
-  if (/provider|status 5\d\d|429|Model output|Model refused|fetch failed/i.test(s))
-    return { code: 'MODEL_PROVIDER', exit: 3 };
-  if (/Timeout \d+ms exceeded|TimeoutError/.test(s)) return { code: 'ACTION_TIMEOUT', exit: 1 };
-  if (/Error: (locator|page|elementHandle)\./.test(s)) return { code: 'ACTION_FAILED', exit: 1 };
-  if (/is not a function|Cannot read prop|ReferenceError|SyntaxError|TypeError/.test(s))
-    return { code: 'TEST_ERROR', exit: 1 };
-  return { code: 'ERROR', exit: 1 };
 }
 
 export async function runTests(
@@ -131,9 +72,11 @@ export async function runTests(
     let r: TestResult | null = null;
     for (let attempt = 1; attempt <= retries + 1; attempt++) {
       r =
-        t.scenario !== undefined
-          ? await plainOne(t, config, o, attempt)
-          : await runOne(await browser(), t, config, o, token, attempt);
+        t.kind === 'mobile'
+          ? await deviceOne(t, config, o, attempt)
+          : t.scenario !== undefined
+            ? await plainOne(t, config, o, attempt)
+            : await runOne(await browser(), t, config, o, token, attempt);
       if (r.status === 'passed' || r.exit === 2 || r.status === 'interrupted') break;
     }
     if (r!.status === 'passed' && r!.attempts > 1) r!.flaky = true;
@@ -151,8 +94,26 @@ export async function runTests(
     );
   } finally {
     if (pool.launching) await (await pool.launching.catch(() => null))?.close().catch(() => {});
+    if (tests.some((t) => t.kind === 'mobile'))
+      await deviceRunner()
+        ?.close?.()
+        .catch(() => {});
   }
   return results;
+}
+
+/** A device test, by the runner its package registered (a test file that imports @testsy-ai/mobile registers it). */
+async function deviceOne(t: TestCase, c: ResolvedConfig, o: RunnerOptions, attempt: number) {
+  const runner = deviceRunner();
+  if (!runner)
+    return {
+      ...skeleton(t, c, 'failed', 2),
+      attempts: attempt,
+      code: 'CONFIG',
+      error:
+        'This test is a device test, but @testsy-ai/mobile did not load: install it next to @testsy-ai/testsy',
+    };
+  return runner.runOne(t, c, o, attempt);
 }
 
 async function plainOne(t: TestCase, c: ResolvedConfig, o: RunnerOptions, attempt: number) {

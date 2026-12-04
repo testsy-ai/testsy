@@ -1,8 +1,8 @@
 // The shape of the engine, kept by a test so it does not quietly grow back (AGENTS.md):
 // - every file under src/ is at most 500 lines and opens with a comment saying what it is for;
-// - the core (everything except src/web/, src/project/, src/run.ts, src/cli/ and src/index.ts) imports nothing from the browser
-//   side, not even a type, and never Playwright: it plans, decides and judges, and reaches the page only through
-//   WebSurface (src/engine/surface.ts).
+// - the core (everything except src/web/, src/project/, src/run.ts, src/cli/ and the entries src/index.ts and
+//   src/engine-kit.ts) imports nothing from the browser side, not even a type, and never Playwright: it plans, decides
+//   and judges, and reaches the page only through WebSurface (src/engine/surface.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -20,7 +20,8 @@ const isBrowserSide = (f: string) =>
   f.startsWith('src/cli/') ||
   f.startsWith('src/project/') ||
   f === 'src/run.ts' ||
-  f === 'src/index.ts';
+  f === 'src/index.ts' ||
+  f === 'src/engine-kit.ts';
 
 // Files still over the limit, at their current size: each may only shrink, and leaves this list once it is divided.
 const OVERSIZED: Record<string, number> = {

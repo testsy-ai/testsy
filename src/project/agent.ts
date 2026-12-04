@@ -15,6 +15,9 @@ import { actLive, describe, replay, ActError, MAX_ACT_STEPS } from './agent-act.
 import { engineAct, recordAct } from './engine-act.js';
 import { snapshot } from './snapshot.js';
 import { judgeClaim } from './agent-assert.js';
+import { AgentError, type StepLog } from './agent-error.js';
+
+export { AgentError, type StepLog };
 
 /** Wait until the page stops changing (no DOM change for 300 ms, at most 3 s), so a screenshot shows a settled page. */
 export async function quiet(page: Page) {
@@ -45,34 +48,6 @@ export async function quiet(page: Page) {
         }),
     )
     .catch(() => {});
-}
-
-export interface StepLog {
-  kind: 'act' | 'assert' | 'extract' | 'waitFor' | 'step';
-  text: string;
-  status: 'passed' | 'failed';
-  /** act: how it was done. */
-  how?: 'code' | 'replay' | 'agent' | 'healed';
-  reason?: string;
-  actions?: string[];
-  proof?: string;
-  ms: number;
-}
-
-export class AgentError extends Error {
-  constructor(
-    message: string,
-    readonly code:
-      | 'ASSERT_FAILED'
-      | 'ASSERT_BLOCKED'
-      | 'ACT_FAILED'
-      | 'REPLAY_STALE'
-      | 'EXTRACT_FAILED'
-      | 'WAIT_TIMEOUT',
-  ) {
-    super(message);
-    this.name = 'AgentError';
-  }
 }
 
 const EXTRACT = `Read ONE value from the current web page (screenshot and aria snapshot). Return it exactly as shown.

@@ -45,8 +45,12 @@ export function occludedRefs(obs: Observation): Set<string> {
     out = new Set<string>();
   const surfaces = all.filter((p) => p.n.ref !== obs.tree.ref && isSurface(p.n, vpArea));
   // Android's windows (topmost first): the root's children carry their package; a later window is under an earlier one.
+  // Only a root the mapper made to hold several windows (ref "root"): one window's own content frame as the root has
+  // children that carry their package too, and they are side by side, not stacked (e2e's Modal Flow: the modal's
+  // card took its Continue button for a window drawn under it).
   const wins = obs.tree.children ?? [];
   const windowed =
+    obs.tree.ref === 'root' &&
     wins.length > 1 &&
     wins.every(
       (w) =>

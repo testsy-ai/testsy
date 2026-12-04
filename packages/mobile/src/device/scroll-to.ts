@@ -48,6 +48,11 @@ export async function settled(s: Surface, gapMs = 350): Promise<Observation> {
   }
   return o;
 }
+/** "Row 0512" → { pre: "row", n: 512 }: a label ending in a number (a numbered row); null for anything else. */
+export const numbered = (t: string): { pre: string; n: number } | null => {
+  const m = /^(.*?)(\d{1,7})$/.exec(norm(t));
+  return m ? { pre: m[1]!.trim(), n: Number(m[2]) } : null;
+};
 const norm = (t: string) =>
   t.normalize('NFKC').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
 const flat = (n: UiNode, out: UiNode[] = []) => {
@@ -162,6 +167,7 @@ async function centred(
   android: boolean,
   nodes: UiNode[],
   vp: Observation['viewport'],
+  inList: (n: UiNode) => boolean = () => true,
 ): Promise<string> {
   const say = (n: UiNode, vp: { h: number }, extra = '') =>
     `"${text}" is on the screen (${n.role} "${(n.name ?? n.value ?? '').slice(0, 60)}" at ${Math.round(((n.bounds.y + n.bounds.h / 2) / vp.h) * 100)}% down${extra}) after ${swipes} swipe(s)`;
@@ -180,8 +186,11 @@ async function centred(
     want = norm(text);
   const again = flat(o.tree)
     .filter((n) => n.bounds.w > 0 && n.bounds.h > 0)
-    .find((n) =>
-      [n.name, n.value].some((v) => v && (norm(String(v)) === want || holdsWords(String(v), want))),
+    .find(
+      (n) =>
+        [n.name, n.value].some(
+          (v) => v && (norm(String(v)) === want || holdsWords(String(v), want)),
+        ) && inList(n),
     );
   return again ? say(again, o.viewport, ', moved towards the middle') : say(hit, vp);
 }
@@ -209,6 +218,12 @@ export async function scrollTo(
   let topTapped = false;
   let ref = a.ref;
   let seen: Observation | undefined; // (the read that showed the list at rest after the last swipe)
+  let region: Box | undefined; // (the named list's place on the screen, from the first read)
+  const instructions = new Set<string>();
+  let byNumber = false,
+    overshot = false,
+    far = false,
+    steer = false; // (a numbered list: steered by its numbers; went past the row once)
   for (let i = 0; i <= max; i++) {
     const o = seen ?? (await s.observe()),
       vp = o.viewport,
@@ -239,16 +254,46 @@ export async function scrollTo(
       b.y + b.h <= vp.h * 0.92 &&
       b.x + b.w <= vp.w + 1 &&
       b.y >= vp.h * 0.06;
+    // With the list named, a match counts only inside it: the screen's own instructions often name the row to find
+    // ("scroll to Row 0512" above a 600-row list matched at once and nothing scrolled; e2e's mobile benchmark).
+    if (i === 0 && a.ref) {
+      const l = nodes.find((n) => n.ref === a.ref);
+      if (l && l.bounds.h >= vp.h * 0.2 && l.bounds.w >= vp.w * 0.3) region = l.bounds;
+    }
+    // (and a sentence on the first read that holds the words is the screen's instructions about the row — a list header
+    // saying "Scroll to Row 0512 and tap it" is inside the list — not the row: it never counts)
+    const inList = (n: UiNode) =>
+      (!region ||
+        (n.bounds.y >= region.y - 1 &&
+          n.bounds.y + n.bounds.h <= region.y + region.h + 1 &&
+          n.bounds.h < region.h * 0.9)) &&
+      [n.name, n.value].every((v) => !v || !instructions.has(norm(String(v))));
+    if (i === 0)
+      for (const n of nodes)
+        for (const v of [n.name, n.value])
+          if (v && holdsWords(String(v), want) && String(v).length > want.length * 2 + 12)
+            instructions.add(norm(String(v)));
     const hit =
       nodes.find(
-        (n) => [n.name, n.value].some((v) => v && norm(String(v)) === want) && inView(n.bounds),
+        (n) =>
+          [n.name, n.value].some((v) => v && norm(String(v)) === want) &&
+          inView(n.bounds) &&
+          inList(n),
       ) ??
       nodes.find(
-        (n) => [n.name, n.value].some((v) => v && holdsWords(String(v), want)) && inView(n.bounds),
+        (n) =>
+          [n.name, n.value].some((v) => v && holdsWords(String(v), want)) &&
+          inView(n.bounds) &&
+          inList(n),
       );
-    if (hit) return await centred(s, hit, a.text, i, android, nodes, vp);
-    // Not in the tree: the words on the screenshot (macOS text recognition, on the runner).
-    if (process.platform === 'darwin') {
+    if (hit) return await centred(s, hit, a.text, i, android, nodes, vp, inList);
+    // Not in the tree: the words on the screenshot (macOS text recognition, on the runner) — where the tree does not
+    // name what the list shows (web content, a canvas). A list whose rows the tree names is read from the tree alone: a
+    // screenshot and text recognition on every swipe made a 600-row list take 118 s (e2e's mobile benchmark, Huge list).
+    const named = nodes.filter(
+      (n) => n.name && n.role !== 'other' && n.bounds.h < vp.h * 0.5 && inList(n),
+    ).length;
+    if (process.platform === 'darwin' && named < 4) {
       const dir = mkdtempSync(path.join(tmpdir(), 'qa-scroll-')),
         f = path.join(dir, 's.png');
       try {
@@ -271,7 +316,10 @@ export async function scrollTo(
       const low = (b: UiNode['bounds']) =>
         b.y >= vp.h * 0.06 && b.y + b.h <= vp.h && b.x >= 0 && b.x + b.w <= vp.w + 1;
       const end = nodes.find(
-        (n) => [n.name, n.value].some((v) => v && holdsWords(String(v), want)) && low(n.bounds),
+        (n) =>
+          [n.name, n.value].some((v) => v && holdsWords(String(v), want)) &&
+          low(n.bounds) &&
+          inList(n),
       );
       if (end)
         return `"${a.text}" is on the screen (${end.role} "${(end.name ?? end.value ?? '').slice(0, 60)}" at ${Math.round(((end.bounds.y + end.bounds.h / 2) / vp.h) * 100)}% down, at the end of the list) after ${i} swipe(s)`;
@@ -281,6 +329,36 @@ export async function scrollTo(
       const rn = nodes.find((n) => n.ref === ref);
       if (!rn || rn.role === 'slider' || rn.bounds.w < vp.w * 0.3 || rn.bounds.h < vp.h * 0.2)
         ref = undefined;
+    }
+    // A list numbered in order (Row 0001…, Item 137): the numbers on the screen say which way the row is and how far. Far
+    // off (over three screens), a fling instead of a drag (a drag moves one screen: Row 0512 of 600 was 52 drags, past
+    // the 50 allowed); past it, back the other way with drags only.
+    far = false;
+    const goal = numbered(a.text);
+    if (goal && (dir === 'up' || dir === 'down')) {
+      const rows = nodes
+        .filter((n) => n.bounds.h < vp.h * 0.5 && inList(n))
+        .map((n) => ({ y: n.bounds.y, x: numbered(n.name ?? '') }))
+        .filter((r) => r.x?.pre === goal.pre)
+        .sort((p, q) => p.y - q.y);
+      if (rows.length >= 3) {
+        const first = rows[0]!.x!.n,
+          lastN = rows[rows.length - 1]!.x!.n,
+          lo = Math.min(first, lastN),
+          hi = Math.max(first, lastN),
+          asc = lastN >= first;
+        const ahead = goal.n > hi ? asc : goal.n < lo ? !asc : null; // (true: further down the list)
+        if (ahead !== null) {
+          const want2 = ahead ? 'up' : 'down';
+          if (byNumber && want2 !== dir) overshot = true;
+          if (want2 !== dir) still = 0;
+          dir = want2;
+          byNumber = true;
+          turned = true;
+          far = !overshot && Math.abs(goal.n - (goal.n > hi ? hi : lo)) > (hi - lo + 1) * 3;
+          steer = Math.min(lo, goal.n) > (hi - lo + 1) * 1.5; // (the row is well clear of the list's start: a drag back cannot reach the top and pull to refresh)
+        }
+      }
     }
     if (sig === last) {
       if (++still >= 2) {
@@ -311,8 +389,15 @@ export async function scrollTo(
       bar && pages > 1 ? (parseFloat(bar.value ?? '0') / 100) * (pages - 1) * bar.bounds.h : NaN;
     const farFromStart =
       !!bar && (Number.isFinite(abovePt) ? abovePt > 20 : parseFloat(bar.value ?? '0') > 20);
-    const toStart = (dir === 'down' || dir === 'right') && !farFromStart;
+    const toStart = (dir === 'down' || dir === 'right') && !farFromStart && !steer;
     const list = ref ? nodes.find((n) => n.ref === ref) : undefined;
+    if (far && s.fling) {
+      const l = line(dir, 30, vp, list?.bounds);
+      if (await s.fling(l.x0, l.y0, l.x1, l.y1, android ? FLING_MS_ANDROID : FLING_MS_IOS)) {
+        seen = await settled(s, opts.settleMs);
+        continue;
+      }
+    }
     if (toStart) {
       // iOS with no scroll bar to measure by (Flutter): a tap on the status bar scrolls the screen's list to its top
       // (UIKit scrollsToTop, which Flutter, React Native and SwiftUI follow): Item 60 → Item 1 in 2.9 s, no pull to

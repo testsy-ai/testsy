@@ -125,7 +125,11 @@ test('scrollTo: swipes further down until the row is on the screen, then back up
     await scrollTo(d.s, { text: 'Row 23', direction: 'up' }, { settleMs: 1 }),
     /on the screen/,
   );
-  assert.equal(d.swipes[0], 'down', 'asked up: tried up first, then turned');
+  assert.equal(
+    d.swipes[0],
+    'up',
+    'asked up, but the rows are numbered and Row 23 is further down: no swipe the wrong way',
+  );
   const b = fakeList(30);
   assert.match(await scrollTo(b.s, { text: 'row 2' }, { settleMs: 1 }), /"row 2" is on the screen/);
   assert.ok(b.swipes.includes('down'));
@@ -133,6 +137,146 @@ test('scrollTo: swipes further down until the row is on the screen, then back up
   await assert.rejects(
     scrollTo(c.s, { text: 'Row 99', max: 30 }, { settleMs: 1 }),
     /did not come into view \(reached the end of the list/,
+  );
+});
+
+test("scrollTo: with the list named, words outside it do not count (the screen's instructions name the row to find)", async () => {
+  let top = 0;
+  const swipes: string[] = [];
+  const s = {
+    platform: 'ios',
+    adapter: 'fake',
+    deviceId: 'x',
+    async observe(): Promise<Observation> {
+      const rows = Array.from({ length: 10 }, (_, k): UiNode => ({
+        ref: `c${top + k}`,
+        role: 'cell',
+        name: `Row ${top + k}`,
+        state: { enabled: true },
+        bounds: { x: 0, y: 200 + k * 60, w: 400, h: 60 },
+      }));
+      return {
+        screenKey: `k${top}`,
+        app: { id: 'a', foreground: true },
+        viewport: { w: 400, h: 874, scale: 3 },
+        keyboardVisible: false,
+        capturedAt: '',
+        tree: {
+          ref: 'root',
+          role: 'other',
+          state: { enabled: true },
+          bounds: { x: 0, y: 0, w: 400, h: 874 },
+          children: [
+            {
+              ref: 'r1',
+              role: 'text',
+              name: 'Scroll to Row 23 and tap it',
+              state: { enabled: true },
+              bounds: { x: 0, y: 80, w: 400, h: 40 },
+            },
+            {
+              ref: 'list',
+              role: 'scroll',
+              scrollable: true,
+              state: { enabled: true },
+              bounds: { x: 0, y: 200, w: 400, h: 674 },
+              children: rows,
+            },
+          ],
+        },
+      };
+    },
+    async act(a: Action) {
+      if (a.kind === 'swipe') {
+        swipes.push(a.direction);
+        top = Math.max(0, Math.min(30, top + (a.direction === 'up' ? 5 : -8)));
+      }
+      return { applied: true, startedAt: '', durationMs: 0 };
+    },
+    async screenshot() {
+      throw new Error('no screenshot here');
+    },
+  } as unknown as Surface;
+  assert.match(
+    await scrollTo(s, { text: 'Row 23', ref: 'list' }, { settleMs: 1 }),
+    /cell "Row 23"/,
+  );
+  assert.ok(swipes.length >= 3, `swiped to the row (${swipes.join(',')})`);
+});
+
+test('scrollTo: a numbered list is steered by its numbers — flings while the row is far, the right way from the start', async () => {
+  let top = 0;
+  const moves: string[] = [];
+  const s = {
+    platform: 'android',
+    adapter: 'fake',
+    deviceId: 'x',
+    async observe(): Promise<Observation> {
+      const rows = Array.from({ length: 10 }, (_, k): UiNode => ({
+        ref: `c${k}`,
+        role: 'button',
+        name: `Row ${String(top + k + 1).padStart(4, '0')}`,
+        state: { enabled: true },
+        bounds: { x: 0, y: 200 + k * 60, w: 400, h: 60 },
+      }));
+      return {
+        screenKey: `k${top}`,
+        app: { id: 'a', foreground: true },
+        viewport: { w: 400, h: 874, scale: 3 },
+        keyboardVisible: false,
+        capturedAt: '',
+        tree: {
+          ref: 'root',
+          role: 'other',
+          state: { enabled: true },
+          bounds: { x: 0, y: 0, w: 400, h: 874 },
+          children: [
+            {
+              ref: 'list',
+              role: 'scroll',
+              scrollable: true,
+              state: { enabled: true },
+              bounds: { x: 0, y: 140, w: 400, h: 734 },
+              children: [
+                {
+                  ref: 'h',
+                  role: 'text',
+                  name: 'All 600 rows are loaded. Scroll to Row 0512 and tap it.',
+                  state: { enabled: true },
+                  bounds: { x: 0, y: 140, w: 400, h: 50 },
+                },
+                ...rows,
+              ],
+            },
+          ],
+        },
+      };
+    },
+    async fling() {
+      moves.push('fling');
+      top = Math.min(590, top + 120);
+      return true;
+    },
+    async dragTo(_x0: number, y0: number, _x1: number, y1: number) {
+      moves.push(y1 < y0 ? 'drag-on' : 'drag-back');
+      top = Math.max(0, Math.min(590, top + (y1 < y0 ? 8 : -8)));
+      return true;
+    },
+    async act() {
+      moves.push('swipe');
+      return { applied: true, startedAt: '', durationMs: 0 };
+    },
+    async screenshot() {
+      throw new Error('no screenshot here');
+    },
+  } as unknown as Surface;
+  assert.match(
+    await scrollTo(s, { text: 'Row 0512', ref: 'list' }, { settleMs: 1 }),
+    /button "Row 0512"/,
+  );
+  assert.ok(
+    moves.filter((m) => m === 'fling').length >= 3 && moves.length < 25,
+    `flings, then drags (${moves.join(',')})`,
   );
 });
 

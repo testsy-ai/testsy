@@ -68,6 +68,8 @@ export type RunResult = {
   startedAt: string;
   finishedAt: string;
   durationMs: number;
+  /** A test file's step: the texts its finish quoted that showed the goal done on the screen (brain/act-step.ts). */
+  shown?: string[];
   verdict: Verdict;
   status: Verdict;
   category: RunCategory;

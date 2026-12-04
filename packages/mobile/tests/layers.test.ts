@@ -98,6 +98,29 @@ test('Android windows (topmost first): a dialog window covers the app window und
   assert.ok(!behind.has('allow'));
 });
 
+test("one window's content frame as the root: its children are side by side, not windows stacked", () => {
+  const card = n('card', 'other', undefined, [0, 1824, 1080, 576], {
+    id: 'modal-card',
+    attrs: { cls: 'android.view.ViewGroup', pkg: 'dev.app' },
+  });
+  const go = n('go', 'button', 'Continue', [63, 2069, 954, 120], {
+    attrs: { cls: 'android.view.ViewGroup', clickable: true, pkg: 'dev.app' },
+  });
+  const o: Observation = {
+    screenKey: 'k',
+    app: { id: 'a', foreground: true },
+    viewport: { w: 1080, h: 2400, scale: 2.625 },
+    keyboardVisible: false,
+    capturedAt: '',
+    tree: n('r7', 'other', undefined, [0, 0, 1080, 2400], {
+      id: 'android:id/content',
+      attrs: { cls: 'android.widget.FrameLayout', pkg: 'dev.app' },
+      children: [card, go],
+    }),
+  };
+  assert.ok(!occludedRefs(o).has('go'), "the modal's own button is on top");
+});
+
 test("Android's keyboard window (Maestro tree: Gboard's keyboard_holder, no package attrs) covers the field under its keys", async () => {
   const { mapInspect } = await import('../src/adapters/maestro/tree.js');
   // a1103 RN Android forms, o13 (abridged): the app's window, then the input method's window; the Search field's centre

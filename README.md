@@ -55,7 +55,7 @@ goal instead and the run says it healed. Every `agent.assert` keeps its screensh
 
 Measured on e2e's own open web benchmark (46 tests, the same model and settings for both, December 2026): Testsy got
 45–46 of 46 right on a fresh run and 46 of 46 replayed; e2e got 40 and 41. e2e was about twice as cheap and faster per
-test on a fresh run. Details in [docs/benchmark.md](docs/benchmark.md).
+test on a fresh run. Details in [docs/benchmark.md](docs/benchmark.md), which also has e2e's mobile benchmark.
 
 ## Quick start
 
@@ -155,9 +155,26 @@ recordings stay in your project folders. `.testsy/cache/` holds the values agent
 
 ## Mobile apps
 
-[`@testsy-ai/mobile`](packages/mobile) runs plain-language tests on the Android Emulator or iPhone Simulator on your
-own computer: Android on Windows, macOS or Linux (adb only, no Mac needed), iOS on a Mac. It is new, and Android comes
-first.
+[`@testsy-ai/mobile`](packages/mobile) runs tests on the Android Emulator or iPhone Simulator on your own computer.
+Android works on Windows, macOS or Linux (adb only, no Mac needed); iOS works on a Mac. Tests are written the same way
+as web tests:
+
+```ts
+import { test, expect } from '@testsy-ai/mobile';
+
+test('log in', async ({ app, screen, agent, credential }) => {
+  await app.open();
+  const account = credential('demo');
+  await agent.act('log in with the given username and password', {
+    params: { username: account.username, password: account.password },
+  });
+  await expect(screen.getByText('Welcome back')).toBeVisible();
+});
+```
+
+On e2e's open mobile benchmark (20 tests on Android), both get every test right, a fresh run costs about the same, and
+e2e is about 1.3× faster; on replay, Testsy needs a third of the model calls. See
+[docs/benchmark.md](docs/benchmark.md#mobile).
 
 ## Testsy cloud
 

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Mobile test files: `import { test, expect } from '@testsy-ai/mobile'` and `npx testsy run`. A test gets `app`,
+  `screen` (getByTestId / getByRole / getByText / getByLabel locators that wait, tap, fill, swipe and read), `device`
+  (back, keyboard, appearance, rotation, permissions, links), `agent.act` / `agent.assert`, and the web package's
+  `expect`. The device and the app come from `app` in `testsy.config.ts`. An `agent.act` is recorded on its first pass
+  and replayed with no model call. If a replay does not reach its goal, the model takes over from that screen instead
+  of failing the step. `expect.poll` for values that settle.
+- Mobile engine fixes from e2e's mobile benchmark (now 20/20 on every way of running; see docs/benchmark.md):
+  - the on-screen keyboard is tracked after a field is touched, so a scroll never starts on its keys;
+  - a tap a React Native list drops while the keyboard is up is made again;
+  - `scrollTo` matches only inside the named list, never the screen's instructions about the row;
+  - a numbered list is steered by its row numbers, with flings while the row is far;
+  - a modal's own button is no longer taken as covered;
+  - `agent.act` answers common actions in short forms (a third of the output tokens);
+  - a test that times out stops its step and counts its calls.
 - `@testsy-ai/mobile` (packages/mobile): plain-language tests on a local Android Emulator (Windows, macOS, Linux; adb
   only) or iPhone Simulator (macOS). `testsy-mobile doctor` says what the computer has; `testsy-mobile run` runs a
   request, with each check proven by the screen it was decided on. CI runs it on a real Android Emulator on Linux and
