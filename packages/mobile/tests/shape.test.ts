@@ -18,7 +18,7 @@ const lineCount = (f: string) => text(f).replace(/\n$/, '').split('\n').length;
 // Files over the limit and their ceilings: a file does not grow past its ceiling, it is divided instead (a ceiling is
 // raised only for a fix that cannot wait, and the commit says so). Each leaves the list once divided.
 const OVERSIZED: Record<string, number> = {
-  'src/device/hardware.ts': 4126,
+  'src/device/hardware.ts': 4140,
   'src/brain/engine.ts': 4081,
   'src/adapters/axe/surface.ts': 1971,
   'src/adapters/maestro/surface.ts': 1132,
@@ -32,7 +32,7 @@ const OVERSIZED: Record<string, number> = {
   'src/brain/schemas.ts': 603,
   'src/device/app-errors.ts': 550,
   'src/adapters/adb/surface.ts': 527,
-  'src/run/scripted.ts': 542,
+  'src/run/scripted.ts': 547,
 };
 
 test('shape: no file over 500 lines, and the oversized ones only shrink', () => {

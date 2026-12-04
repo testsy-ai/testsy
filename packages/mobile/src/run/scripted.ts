@@ -202,9 +202,14 @@ export async function runScripted(req: MobileRequest, opts: RunOptions): Promise
       log(
         `${stepId}: ${JSON.stringify(f)} not on screen while a field has the keyboard; closing the keyboard`,
       );
-      await s
+      const r = await s
         .act({ kind: 'device', op: 'hideKeyboard' })
-        .catch((e) => log(`hideKeyboard: ${(e as Error).message.slice(0, 120)}`));
+        .catch(
+          (e) => ({ error: (e as Error).message }) as { error?: string | null; fact?: string },
+        );
+      log(
+        `${stepId}: hideKeyboard: ${String(r.error ?? (r as { fact?: string }).fact ?? 'done').slice(0, 160)}`,
+      );
       const t2 = Date.now();
       obs = await observe(stepId);
       node = findNode(obs.tree, f);

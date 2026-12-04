@@ -2009,6 +2009,16 @@ export class AndroidHardware {
   }
   private tapNode = (n: { x: number; y: number; w: number; h: number }) =>
     this.sh(`input tap ${Math.round(n.x + n.w / 2)} ${Math.round(n.y + n.h / 2)}`);
+  /** The on-screen keyboard is up: an input method window in the every-window tree, else the input method dump says so. */
+  private async keyboardShown(): Promise<boolean> {
+    const all = treeHelperOn()
+      ? await readTree(this.serial, { windows: true }).catch(() => null)
+      : null;
+    if (all) return /package="[^"]*inputmethod[^"]*"/.test(all);
+    return /mInputShown=true|mIsInputViewShown=true/.test(
+      await this.sh('dumpsys input_method').catch(() => ''),
+    );
+  }
   /** The app back to full screen out of a split: Android 12L+ through the shell's split-screen command (exitSplitScreen, the
    *  app's task left on top) — "am start --windowingMode 1" only brought the split pair to the front and left the app in
    *  it (2026-10-30, Android 16 tablet: a cancelled back then moved the focus to the other half); older Androids that way. */
@@ -3060,19 +3070,23 @@ export class AndroidHardware {
         await this.key(code);
         return;
       }
-      // Whether the keyboard shows, from the input method service's dump (its field name changes between versions); when
-      // the dump names neither, Escape is pressed anyway (it closes a keyboard and does nothing else on most screens).
+      // Whether the keyboard shows: a window of an input method package on screen (QaTree reads every window; the
+      // input method service's dump otherwise, whose field names change between versions). Escape closes it; Back if it
+      // stays (Back with the keyboard up closes only the keyboard). Found on an Android 15 CI emulator, where the keyboard
+      // stayed up and covered the next button.
       case 'hideKeyboard': {
-        const d = await this.sh('dumpsys input_method').catch(() => ''),
-          known = /mInputShown=|isInputViewShown=/.test(d),
-          shown = /mInputShown=true|isInputViewShown=true/.test(d);
-        if (shown || !known) await this.key(111);
+        const shown = () => this.keyboardShown();
+        if (!(await shown())) {
+          await sleep(150);
+          return 'No keyboard was showing';
+        }
+        await this.key(111);
         await sleep(400);
-        return shown
-          ? 'Keyboard hidden'
-          : known
-            ? 'No keyboard was showing'
-            : 'Pressed Escape to close the keyboard';
+        if (await shown()) {
+          await this.key(4);
+          await sleep(400);
+        }
+        return (await shown()) ? 'The keyboard did not close' : 'Keyboard hidden';
       }
       // Turn the phone off and on again: back when it has booted and its storage is ready; the app is opened again.
       case 'reboot': {
