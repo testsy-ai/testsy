@@ -73,7 +73,7 @@
     "playwright": "1.63.0",
     "sharp": "0.34.5",
     "tsx": "4.20.6",
-    "zod": "3.25.76",
+    "zod": "4.6.7",
     "zod-to-json-schema": "3.25.2"
   },
   "devDependencies": {
