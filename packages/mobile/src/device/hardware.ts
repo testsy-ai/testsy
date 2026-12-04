@@ -3060,13 +3060,19 @@ export class AndroidHardware {
         await this.key(code);
         return;
       }
+      // Whether the keyboard shows, from the input method service's dump (its field name changes between versions); when
+      // the dump names neither, Escape is pressed anyway (it closes a keyboard and does nothing else on most screens).
       case 'hideKeyboard': {
-        const shown = /mInputShown=true/.test(
-          await this.sh('dumpsys input_method | grep mInputShown').catch(() => ''),
-        );
-        if (shown) await this.key(111);
+        const d = await this.sh('dumpsys input_method').catch(() => ''),
+          known = /mInputShown=|isInputViewShown=/.test(d),
+          shown = /mInputShown=true|isInputViewShown=true/.test(d);
+        if (shown || !known) await this.key(111);
         await sleep(400);
-        return shown ? 'Keyboard hidden' : 'No keyboard was showing';
+        return shown
+          ? 'Keyboard hidden'
+          : known
+            ? 'No keyboard was showing'
+            : 'Pressed Escape to close the keyboard';
       }
       // Turn the phone off and on again: back when it has booted and its storage is ready; the app is opened again.
       case 'reboot': {

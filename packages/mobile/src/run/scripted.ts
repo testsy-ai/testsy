@@ -196,6 +196,24 @@ export async function runScripted(req: MobileRequest, opts: RunOptions): Promise
       obs = await observe(stepId);
       node = findNode(obs.tree, f);
     }
+    // A target under the on-screen keyboard (a field still focused after typing; a small screen): close the keyboard, as
+    // a person would, and look again. Found on a 320 × 640 CI emulator, where the keyboard covered the Sign in button.
+    if (!node && s && (obs.keyboardVisible || hasFocusedField(obs.tree))) {
+      log(
+        `${stepId}: ${JSON.stringify(f)} not on screen while a field has the keyboard; closing the keyboard`,
+      );
+      await s
+        .act({ kind: 'device', op: 'hideKeyboard' })
+        .catch((e) => log(`hideKeyboard: ${(e as Error).message.slice(0, 120)}`));
+      const t2 = Date.now();
+      obs = await observe(stepId);
+      node = findNode(obs.tree, f);
+      while (!node && Date.now() - t2 < 2000) {
+        await new Promise((r) => setTimeout(r, 500));
+        obs = await observe(stepId);
+        node = findNode(obs.tree, f);
+      }
+    }
     return { node, obs };
   };
 
@@ -516,4 +534,9 @@ function labelOf(step: ScriptStep): string {
     case 'check':
       return `check ${step.requirements.join(', ')}`;
   }
+}
+
+/** A text field has focus: the keyboard is up even when the tree does not show its window (uiautomator lists the app's). */
+export function hasFocusedField(n: UiNode): boolean {
+  return (n.role === 'textfield' && !!n.state.focused) || (n.children ?? []).some(hasFocusedField);
 }

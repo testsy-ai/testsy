@@ -44,7 +44,7 @@ jobs:
       - name: doctor finds adb on Windows
         shell: bash
         run: |
-          npx testsy-mobile doctor | tee doctor.txt || true
+          node packages/mobile/dist/main.js doctor | tee doctor.txt || true
           grep -q "✓ adb " doctor.txt
 
   # A real Android Emulator on Linux: the demo app built from source, run through its scripted journey (no model), once
