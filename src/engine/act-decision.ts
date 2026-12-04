@@ -45,7 +45,17 @@ export const actDecisionSchema = z
       probeOperationSchema,
       extractOperationSchema,
       z.object({ type: z.literal('screenshot'), reason: z.string().min(1).max(300) }).strict(),
-      z.object({ type: z.literal('finish') }).strict(),
+      z
+        .object({
+          type: z.literal('finish'),
+          // The goal's parts in order, each with the text on the page now that shows it done, word for word.
+          parts: z
+            .array(z.object({ part: z.string().max(200), shown: z.string().max(200) }).strict())
+            .min(1)
+            .max(8)
+            .optional(),
+        })
+        .strict(),
       z
         .object({
           type: z.literal('stop'),
@@ -70,7 +80,7 @@ export const actDecisionResponseSchema = zodToJsonSchema(actDecisionSchema);
 
 /** Appended to the controller prompt in act mode; the sections an act run cannot use are left out (v12ControlPrompt). */
 export const ACT_MODE_PROMPT = `
-act mode: this run is one step of a test (agent.act). originalRequest is the step's goal; the test's own code checks the outcome afterwards, so take the shortest route that reaches the goal on this page and do nothing more. There are no captures, no compare and no verifier. Reply {note, next}: note is one or two short sentences: what the page shows now, any value read here that a later step needs (a code, a name, a total: word for word, since earlier pages are not shown again), and why this step; an act carries expect (a short phrase: what the page should show after it) instead of requirements, fact and checkpoint. Acting on a listed ref brings it into view first, offscreen or not: never scroll just to reach an element that is listed. Return finish as soon as the page shows the goal reached: the engine takes one look to confirm and, if the page does not show it yet, tells you what is missing. Return stop with the reason when the goal cannot be reached here. Keep every text short.`;
+act mode: this run is one step of a test (agent.act). originalRequest is the step's goal; the test's own code checks the outcome afterwards, so take the shortest route that reaches the goal on this page and do nothing more. There are no captures, no compare and no verifier. Reply {note, next}: note is one or two short sentences: what the page shows now, any value read here that a later step needs (a code, a name, a total: word for word, since earlier pages are not shown again), and why this step; an act carries expect (a short phrase: what the page should show after it) instead of requirements, fact and checkpoint. Acting on a listed ref brings it into view first, offscreen or not: never scroll just to reach an element that is listed. Return finish as soon as the page shows the goal reached, with parts: the goal split into its parts in order, each with shown, the text on the page now that shows that part done, copied word for word (a confirmation, the new value, the item in the list). Finding something the goal then asks you to use is not using it. The engine finds each quote on the page; when a quote is not there, or was already on the page before the step began, it takes one look itself and, if the page does not show the goal yet, tells you what is missing. Return stop with the reason when the goal cannot be reached here. Keep every text short.`;
 
 /** The full decision the engine runs, from the lean one. */
 export function expandActDecision(
@@ -106,7 +116,9 @@ export function expandActDecision(
             type: 'batch',
             operations: d.next.operations.map((o: any) => (o.type === 'act' ? act(o) : o)),
           }
-        : d.next;
+        : d.next.type === 'finish'
+          ? { type: 'finish' }
+          : d.next;
   return {
     state: {
       page: String(run.observation.title ?? '').slice(0, 250),

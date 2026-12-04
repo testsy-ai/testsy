@@ -254,6 +254,7 @@ export const initRun = async (
   run.actChecks = [];
   run.actLook = false;
   run.actTranscript = newActTranscript();
+  run.actClaim = null;
   run.earlyTried = new Map<string, string>();
   run.earlyStats = {
     batches: 0,

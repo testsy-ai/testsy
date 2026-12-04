@@ -1,7 +1,7 @@
 /** The goal check of an act step (src/engine/act-check.ts): its verdict follows the goal's parts, and it reads the steps taken. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actGoalCheck, stepsTaken } from '../src/engine/act-check.js';
+import { actGoalCheck, stepsTaken, quotedProof } from '../src/engine/act-check.js';
 
 const run = (reply: unknown, seen: any[] = []) => ({
   ask: (async (_p: string, i: unknown) => {
@@ -64,4 +64,32 @@ test('act check: every part done passes, and the check reads the steps with whet
     { action: 'click', target: 'Redeem', done: false },
   ]);
   assert.equal(stepsTaken([{ op: 'observe' }]).length, 0);
+});
+
+test('act check: a finish proves itself only with quotes on the page now, the last of them new since the step began', () => {
+  const before = {
+    title: 'Shop',
+    elements: [{ text: 'Account' }, { text: 'Redeem voucher', name: 'Redeem voucher' }],
+  };
+  const after = {
+    title: 'Shop',
+    elements: [{ text: 'Account' }, { text: 'Voucher redeemed: $10 credit' }],
+  };
+  const parts = [
+    { part: 'open Account', shown: 'Account' },
+    { part: 'redeem the voucher', shown: 'Voucher redeemed' },
+  ];
+  assert.equal(quotedProof(parts, after, before)?.reached, true);
+  // A quote the page does not show, or an end state that was there all along, goes to the look.
+  assert.equal(quotedProof([{ part: 'redeem', shown: 'Voucher applied' }], after, before), null);
+  assert.equal(
+    quotedProof([{ part: 'redeem the voucher', shown: 'Redeem voucher' }], before, before),
+    null,
+  );
+  assert.equal(quotedProof(null, after, before), null);
+  assert.equal(
+    quotedProof([{ part: 'x', shown: 'ok' }], { elements: [{ text: 'ok' }] }, null),
+    null,
+    'too short to prove anything',
+  );
 });

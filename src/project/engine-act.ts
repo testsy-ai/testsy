@@ -139,13 +139,33 @@ export async function engineAct(i: EngineActInput): Promise<EngineActResult> {
   };
 }
 
+/**
+ * A test step's recording replays what the step did, as e2e's does: every element step is found again by identity, and
+ * a page that differs on a later run is healed live from there. So the compile's classification (identity, position,
+ * choice, optional), which a proof run's warm replay needs to re-decide inventory and skip incidental overlays, is not
+ * asked of the model: on e2e's benchmark that was one call per recorded step (39 calls, 11 % of a cold run's cost).
+ */
+export const replayAsIs =
+  (ask: Ask): Ask =>
+  async (prompt, input: any, purpose, images) =>
+    purpose === 'warm-compile'
+      ? {
+          steps: (input.steps as { id: string }[]).map((s) => ({
+            id: s.id,
+            selection: 'identity',
+            optional: false,
+            reason: 'a test step replays what it did; a page that differs is healed live',
+          })),
+        }
+      : ask(prompt, input, purpose, images);
+
 /** The warm lock of a passed act step, with the test's params written as `{{name}}`, and the names it uses. */
 export async function recordAct(
   runDir: string,
   ask: Ask,
   params: Record<string, string>,
 ): Promise<{ lock: unknown; params: string[] }> {
-  const lock = await compileWarmLockV12(runDir, ask);
+  const lock = await compileWarmLockV12(runDir, replayAsIs(ask));
   const kept = JSON.parse(JSON.stringify(lock));
   kept.coldOut = '(recorded)';
   // Saved looks for visual self-heal are files in this run's results folder: not portable, so left out.

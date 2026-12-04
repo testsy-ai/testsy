@@ -31,7 +31,7 @@ const act = (browser: any) => ({
 const finish = { note: 'Buy milk is in the list', next: { type: 'finish' } };
 
 /** The engine's purposes, answered for the todo page: fill the box, press Enter, finish (or stop). */
-function engineModel(opts: { stop?: boolean } = {}) {
+function engineModel(opts: { stop?: boolean; quotes?: { part: string; shown: string }[] } = {}) {
   const calls: Record<string, number> = {};
   const seen: { prompt?: string; input?: any; decides: any[]; prompts: string[]; check?: any } = {
     decides: [],
@@ -73,7 +73,8 @@ function engineModel(opts: { stop?: boolean } = {}) {
         };
       const box = elementsNow(i).find((e: any) => /New todo/.test(e.name ?? e.text ?? ''));
       const typed = elementsNow(i).some((e: any) => /Buy milk/.test(e.text ?? ''));
-      if (typed) return finish;
+      if (typed)
+        return opts.quotes ? { ...finish, next: { type: 'finish', parts: opts.quotes } } : finish;
       const filled = (elementsNow(i) as any[]).some((e) => e.value === 'Buy milk');
       return filled
         ? act({ type: 'press', ref: box.ref, key: 'Enter' })
@@ -119,7 +120,11 @@ test('agent.act on the engine: live on the test page, recorded as a warm lock, r
       ...firstTurn
     } = t1;
     assert.equal(t2.conversation.transcript[0].user, JSON.stringify(firstTurn));
-    assert.equal(m1.calls['warm-compile'], 1, 'recorded once the step passed');
+    assert.equal(
+      m1.calls['warm-compile'] ?? 0,
+      0,
+      'recorded once the step passed, as the steps it took: no model call',
+    );
     assert.equal(
       m1.calls['act-check'],
       1,
@@ -758,5 +763,37 @@ test('engine: the turn that shows the screenshot the controller asked for accept
     assert.equal(decides.length, 2, 'the step had seen the page, so its stop ends it');
   } finally {
     await new Promise<void>((r) => server.close(() => r()));
+  }
+});
+
+test('agent.act on the engine: a finish that quotes the result it brought about needs no further look; one quoting what was there before does', async () => {
+  const app = await serveTodo();
+  try {
+    const root = await project({ 'tests/todo.testsy.ts': ADD });
+    const config = resolveConfig({ baseURL: app.url, expectTimeout: 2000 }, root, null, {});
+    const tests = await collectTests(findTestFiles(config.testDir), root);
+    const proven = engineModel({
+      quotes: [
+        { part: 'add a todo called Buy milk', shown: 'Buy milk' },
+        { part: 'the count shows it', shown: '1 item left' },
+      ],
+    });
+    const [r1] = await runTests(
+      tests,
+      { ...config, cacheDir: join(root, 'c1') },
+      { ask: proven.ask },
+    );
+    assert.equal(r1.status, 'passed', r1.error);
+    assert.equal(proven.calls['act-check'] ?? 0, 0, 'the quotes were on the page and new');
+    const stale = engineModel({ quotes: [{ part: 'the list is there', shown: '0 items left' }] });
+    const [r2] = await runTests(
+      tests,
+      { ...config, cacheDir: join(root, 'c2') },
+      { ask: stale.ask },
+    );
+    assert.equal(r2.status, 'passed', r2.error);
+    assert.equal(stale.calls['act-check'], 1, 'a quote not on the page now goes to the look');
+  } finally {
+    await app.close();
   }
 });

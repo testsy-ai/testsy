@@ -81,12 +81,56 @@ export async function actGoalCheck(run: {
     : { reached: check.reached, reason: check.reason };
 }
 
+const words = (t: unknown) =>
+  String(t ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+/** All the text an observation shows: each element's text, accessible name and value, and the page title. */
+export const pageText = (o: { title?: string; elements?: any[] } | null) =>
+  o
+    ? words(
+        [o.title, ...(o.elements ?? []).flatMap((e) => [e.text, e.name, e.value])]
+          .filter(Boolean)
+          .join(' | '),
+      )
+    : '';
+
+/**
+ * The finish's parts as proof: every quote found on the page now, and the last part's quote not on the page when the
+ * step began (the goal's end state is something the step brought about). Null sends the finish to the look.
+ */
+export function quotedProof(
+  parts: { part: string; shown: string }[] | null | undefined,
+  now: { title?: string; elements?: any[] },
+  first: { title?: string; elements?: any[] } | null,
+): { reached: true; reason: string } | null {
+  if (!parts?.length) return null;
+  const page = pageText(now),
+    before = pageText(first);
+  const found = parts.every((p) => words(p.shown).length >= 3 && page.includes(words(p.shown)));
+  const last = words(parts[parts.length - 1].shown);
+  if (!found || (first && before.includes(last))) return null;
+  return {
+    reached: true,
+    reason: 'shown on the page: ' + parts.map((p) => `${p.part}: "${p.shown}"`).join('; '),
+  };
+}
+
 /** The finish of an act-mode run: reached passes; not reached goes back to the actor with what is missing, at most ACT_CHECK_LIMIT times. */
 export async function actFinish(
   run: RunBasics & ModelCalls & Services & RunFiles & Observation & Evidence & Verdicts & LoopState,
 ): Promise<Flow> {
-  const check = await actGoalCheck(run);
-  run.actChecks.push({ at: new Date().toISOString(), observation: run.view.id, ...check });
+  // The step's own finish proves itself when every part quotes text that is on the page now and was not there when the
+  // step began: then the page shows the result of what the step did, and no further look is needed.
+  const proof = quotedProof(run.actClaim, run.observation, run.actTranscript.first);
+  const check = proof ?? (await actGoalCheck(run));
+  run.actChecks.push({
+    at: new Date().toISOString(),
+    observation: run.view.id,
+    ...check,
+    by: proof ? 'quotes' : 'look',
+  });
   if (check.reached) {
     run.passed = true;
     run.category = 'accepted';

@@ -212,7 +212,16 @@ export interface Verdicts {
   earlyRemaining: number;
   earlyAudit: Promise<void> | null;
   /** act mode: the goal checks before a finish was accepted (src/engine/act-check.ts). */
-  actChecks: { at: string; observation: string; reached: boolean; reason: string }[];
+  actChecks: {
+    at: string;
+    observation: string;
+    reached: boolean;
+    reason: string;
+    /** quotes: the finish's own quotes were on the page; look: the goal check looked at it. */
+    by?: 'quotes' | 'look';
+  }[];
+  /** act mode: the parts and quotes the last finish gave (src/engine/act-check.ts quotedProof). */
+  actClaim: { part: string; shown: string }[] | null;
   /** act mode: the step asked to stop without having seen the page; vision stays on for the rest of the step. */
   actLook: boolean;
   /** act mode: the turns as sent, the growing prefix of the next turn (src/engine/act-transcript.ts). */

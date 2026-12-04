@@ -222,6 +222,7 @@ export const controlLoop = async (
         user: turnText(splitTurn(wire).turn),
         assistant: JSON.stringify(turn.rawDecision),
       });
+      run.actTranscript.first ??= run.observation;
       run.actTranscript.last = run.observation;
     }
     {
@@ -259,6 +260,8 @@ export const controlLoop = async (
         ? actDecisionSchema.safeParse(rawBody)
         : null;
     const decisionBody = lean?.success ? expandActDecision(lean.data, run) : rawBody;
+    run.actClaim =
+      lean?.success && lean.data.next.type === 'finish' ? (lean.data.next.parts ?? null) : null;
     // The controller's own narrative (state/goal) is not evidence and drives no browser action; the
     // provider cannot enforce maxLength, so over-long narrative is clipped instead of discarding a
     // valid decision (a benchmark run lost its finish three times on goal.evidence > 400 chars).

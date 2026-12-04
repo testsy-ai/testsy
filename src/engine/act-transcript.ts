@@ -15,9 +15,11 @@ export interface ActTranscript {
   pairs: { user: string; assistant: string }[];
   /** The observation the last turn was given, to send the next one as its changes. */
   last: PageObservation | null;
+  /** The observation the step began with: a finish's quotes must show something the step brought about. */
+  first: PageObservation | null;
 }
 
-export const newActTranscript = (): ActTranscript => ({ pairs: [], last: null });
+export const newActTranscript = (): ActTranscript => ({ pairs: [], last: null, first: null });
 
 /** The header the transcript starts with (after the instructions), for act mode. */
 export const ACT_TRANSCRIPT_NOTE =
