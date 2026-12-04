@@ -16,10 +16,14 @@
 - `src/project/`: test files and their runner: `test`, `expect`, the `agent` steps and their replay cache, the config,
   reporters, `explore` and its export to code (`codegen.ts`), `init` and `doctor`.
 - `src/cli/`: the `testsy` command.
+- `packages/mobile/`: the mobile engine (`@testsy-ai/mobile`): Android Emulator and iPhone Simulator. It reaches the web
+  engine only through `src/engine-kit.ts` (`@testsy-ai/testsy/engine-kit`), from its own `src/kit.ts`.
 
 ## Commands
 
 - `npm run check`: format, lint, typecheck and tests. It must pass before a change is done.
+- `npm run build && npm run check -w @testsy-ai/mobile`: the mobile package's typecheck and tests (it uses the built
+  web package).
 - `npm test`: tests only. They run the whole engine against local pages with a scripted model; no key, no spend.
 - `npm run testsy -- test <url> "<what to test>"`: a real engine run (needs `OPENAI_API_KEY`; costs money).
 - `npm run testsy -- explore <url> "<what to test>"`, `npm run testsy -- run`: the project commands, as a user runs

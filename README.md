@@ -153,6 +153,12 @@ carry the page's text and screenshots, with typed passwords and known secrets re
 recordings stay in your project folders. `.testsy/cache/` holds the values agent steps typed, so put per-run values in
 `params` and passwords in `QA_CREDENTIALS_FILE`, never in a test.
 
+## Mobile apps
+
+[`@testsy-ai/mobile`](packages/mobile) runs plain-language tests on the Android Emulator or iPhone Simulator on your
+own computer: Android on Windows, macOS or Linux (adb only, no Mac needed), iOS on a Mac. It is new, and Android comes
+first.
+
 ## Testsy cloud
 
 Everything above runs on your machine with your model key. [Testsy cloud](https://testsy.dev) runs the same engine for

@@ -1,0 +1,520 @@
+{
+  "schema": "device-pack-recipes/1",
+  "note": "Phone actions done by tapping through the phone's own screens (shown on the video), with no model. Paths are read off each pack's ui-map; 'proven' lists the packs where scripts/device-recipes.ts checked the effect independently. The model picks a recipe by id from the system actor's menu (src/device/recipes.ts recipeMenu), or names any Settings screen (navigate).",
+  "recipes": [
+    {
+      "id": "contrast.ui",
+      "platform": "android",
+      "intent": "High contrast text on or off in Settings \u203a Accessibility \u203a Display size and text",
+      "keywords": ["contrast", "high contrast text", "accessibility", "readability"],
+      "params": {
+        "to": "on or off"
+      },
+      "sameAs": "contrast",
+      "steps": [
+        {
+          "open": "com.android.settings"
+        },
+        {
+          "path": ["Accessibility", "Display size and text"]
+        },
+        {
+          "toggle": "High contrast text",
+          "to": "{to}"
+        }
+      ],
+      "variants": [
+        {
+          "apis": [29, 30],
+          "steps": [
+            {
+              "open": "com.android.settings"
+            },
+            {
+              "path": ["Accessibility"]
+            },
+            {
+              "toggle": "High contrast text",
+              "to": "{to}"
+            }
+          ]
+        },
+        {
+          "apis": [31, 32],
+          "steps": [
+            {
+              "open": "com.android.settings"
+            },
+            {
+              "path": ["Accessibility", "Text and display"]
+            },
+            {
+              "toggle": "High contrast text",
+              "to": "{to}"
+            }
+          ]
+        },
+        {
+          "apis": [36],
+          "steps": [
+            {
+              "open": "com.android.settings"
+            },
+            {
+              "path": ["Accessibility", "Display size and text"]
+            },
+            {
+              "toggle": "Outline text",
+              "to": "{to}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reduceMotion.ui",
+      "platform": "android",
+      "intent": "Remove animations on or off in Settings \u203a Accessibility \u203a Color and motion",
+      "keywords": ["reduce motion", "remove animations", "animation", "accessibility"],
+      "params": {
+        "to": "on or off"
+      },
+      "sameAs": "reduceMotion",
+      "steps": [
+        {
+          "open": "com.android.settings"
+        },
+        {
+          "path": ["Accessibility", "Color and motion"]
+        },
+        {
+          "toggle": "Remove animations",
+          "to": "{to}"
+        }
+      ],
+      "variants": [
+        {
+          "apis": [29, 30],
+          "steps": [
+            {
+              "open": "com.android.settings"
+            },
+            {
+              "path": ["Accessibility"]
+            },
+            {
+              "toggle": "Remove animations",
+              "to": "{to}"
+            }
+          ]
+        },
+        {
+          "apis": [31, 32],
+          "steps": [
+            {
+              "open": "com.android.settings"
+            },
+            {
+              "path": ["Accessibility", "Text and display"]
+            },
+            {
+              "toggle": "Remove animations",
+              "to": "{to}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "airplane.ui",
+      "platform": "android",
+      "intent": "Airplane mode on or off in Settings \u203a Network & internet",
+      "keywords": ["airplane", "flight mode", "offline", "network"],
+      "params": {
+        "to": "on or off"
+      },
+      "sameAs": "airplane",
+      "steps": [
+        {
+          "open": "com.android.settings"
+        },
+        {
+          "tap": "Network & internet"
+        },
+        {
+          "toggle": "Airplane mode",
+          "to": "{to}"
+        }
+      ]
+    },
+    {
+      "id": "darkTheme.ui",
+      "platform": "android",
+      "intent": "Dark theme on or off in Settings \u203a Accessibility \u203a Color and motion",
+      "keywords": ["dark mode", "dark theme", "appearance", "night"],
+      "params": {
+        "to": "on or off"
+      },
+      "sameAs": "appearance",
+      "steps": [
+        {
+          "open": "com.android.settings"
+        },
+        {
+          "path": ["Accessibility", "Color and motion"]
+        },
+        {
+          "toggle": "Dark theme",
+          "to": "{to}"
+        }
+      ],
+      "variants": [
+        {
+          "apis": [29, 30],
+          "steps": [
+            {
+              "open": "com.android.settings"
+            },
+            {
+              "path": ["Display"]
+            },
+            {
+              "toggle": "Dark theme",
+              "to": "{to}"
+            }
+          ]
+        },
+        {
+          "apis": [31, 32],
+          "steps": [
+            {
+              "open": "com.android.settings"
+            },
+            {
+              "path": ["Accessibility"]
+            },
+            {
+              "toggle": "Dark theme",
+              "to": "{to}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "permission.ui",
+      "platform": "android",
+      "intent": "Allow or deny one permission of an app in its App info \u203a Permissions page",
+      "keywords": [
+        "permission",
+        "camera access",
+        "location access",
+        "microphone",
+        "allow",
+        "deny",
+        "revoke"
+      ],
+      "params": {
+        "package": "the app's package",
+        "permission": "as Settings names it: Camera, Location, Microphone, Contacts, Notifications\u2026",
+        "choice": "Allow only while using the app / Ask every time / Don't allow / Allow"
+      },
+      "sameAs": "permission",
+      "steps": [
+        {
+          "intent": "android.settings.APPLICATION_DETAILS_SETTINGS",
+          "data": "package:{package}"
+        },
+        {
+          "tap": "Permissions"
+        },
+        {
+          "tap": "{permission}"
+        },
+        {
+          "tap": "{choice}"
+        }
+      ],
+      "variants": [
+        {
+          "apis": [29, 30],
+          "labels": {
+            "Don't allow": "Deny",
+            "Don\u2019t allow": "Deny"
+          }
+        }
+      ]
+    },
+    {
+      "id": "notifications.ui",
+      "platform": "android",
+      "intent": "Turn all of an app's notifications on or off in Settings \u203a Apps \u203a the app \u203a Notifications",
+      "keywords": [
+        "notifications",
+        "notifications off",
+        "block notifications",
+        "turn off notifications",
+        "allow notifications",
+        "app notifications",
+        "show notifications"
+      ],
+      "params": {
+        "package": "the app's package",
+        "to": "on or off"
+      },
+      "steps": [
+        {
+          "intent": "android.settings.APP_NOTIFICATION_SETTINGS",
+          "extras": {
+            "android.provider.extra.APP_PACKAGE": "{package}"
+          }
+        },
+        {
+          "toggle": "All * notifications",
+          "to": "{to}"
+        }
+      ],
+      "variants": [
+        {
+          "apis": [29],
+          "steps": [
+            {
+              "intent": "android.settings.APP_NOTIFICATION_SETTINGS",
+              "extras": {
+                "android.provider.extra.APP_PACKAGE": "{package}"
+              }
+            },
+            {
+              "toggle": "Show notifications",
+              "to": "{to}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "appInfo.ui",
+      "platform": "android",
+      "intent": "Open an app's App info page in Settings (storage, permissions, notifications, force stop)",
+      "keywords": ["app info", "app settings", "app page", "storage", "force stop"],
+      "params": {
+        "package": "the app's package"
+      },
+      "sameAs": "openSettings",
+      "steps": [
+        {
+          "intent": "android.settings.APPLICATION_DETAILS_SETTINGS",
+          "data": "package:{package}"
+        },
+        {
+          "expect": "Permissions"
+        }
+      ]
+    },
+    {
+      "id": "reduceMotion.ui",
+      "platform": "ios",
+      "intent": "Reduce Motion on or off in Settings \u203a Accessibility \u203a Motion",
+      "keywords": ["reduce motion", "animation", "motion", "accessibility"],
+      "params": {
+        "to": "on or off"
+      },
+      "steps": [
+        {
+          "open": "com.apple.Preferences"
+        },
+        {
+          "path": ["Accessibility", "Motion"]
+        },
+        {
+          "toggle": "Reduce Motion",
+          "id": "REDUCE_MOTION",
+          "to": "{to}"
+        }
+      ]
+    },
+    {
+      "id": "contrast.ui",
+      "platform": "ios",
+      "intent": "Increase Contrast on or off in Settings \u203a Accessibility \u203a Display & Text Size",
+      "keywords": ["contrast", "increase contrast", "high contrast", "accessibility"],
+      "params": {
+        "to": "on or off"
+      },
+      "sameAs": "contrast",
+      "steps": [
+        {
+          "open": "com.apple.Preferences"
+        },
+        {
+          "path": ["Accessibility", "Display & Text Size"]
+        },
+        {
+          "toggle": "Increase Contrast",
+          "id": "TEXT_COLORS_DARKEN",
+          "to": "{to}"
+        }
+      ]
+    },
+    {
+      "id": "appearance.ui",
+      "platform": "ios",
+      "intent": "Light or Dark appearance in Settings \u203a Appearance (iOS 27); on the iOS 17, 18 and 26 simulators Settings \u203a Developer \u203a Dark Appearance",
+      "keywords": ["dark mode", "light mode", "appearance", "dark theme"],
+      "params": {
+        "to": "Light or Dark"
+      },
+      "sameAs": "appearance",
+      "steps": [
+        {
+          "open": "com.apple.Preferences"
+        },
+        {
+          "tap": "Appearance"
+        },
+        {
+          "tap": "*, {to}"
+        }
+      ],
+      "variants": [
+        {
+          "ios": [17, 18, 26],
+          "steps": [
+            {
+              "open": "com.apple.Preferences"
+            },
+            {
+              "path": ["Developer"]
+            },
+            {
+              "toggle": "Dark Appearance",
+              "to": "{to}"
+            }
+          ],
+          "labels": {
+            "Dark": "on",
+            "Light": "off"
+          }
+        }
+      ]
+    },
+    {
+      "id": "location.ui",
+      "platform": "ios",
+      "intent": "An app's location permission in Settings \u203a Apps \u203a <app> \u203a Location",
+      "keywords": ["location", "permission", "location access", "gps", "never", "while using"],
+      "params": {
+        "app": "the app's name as Settings lists it",
+        "choice": "Never / When I Share / While Using the App / Always"
+      },
+      "sameAs": "permission",
+      "steps": [
+        {
+          "open": "com.apple.Preferences"
+        },
+        {
+          "path": ["Apps", "{app}", "Location*"]
+        },
+        {
+          "tap": "{choice}"
+        }
+      ],
+      "variants": [
+        {
+          "ios": [17],
+          "steps": [
+            {
+              "open": "com.apple.Preferences"
+            },
+            {
+              "path": ["{app}", "Location*"]
+            },
+            {
+              "tap": "{choice}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "appSettings.ui",
+      "platform": "ios",
+      "intent": "Open an app's page in Settings \u203a Apps (its permissions, notifications, mobile data)",
+      "keywords": ["app settings", "app page", "permissions", "notifications"],
+      "params": {
+        "app": "the app's name as Settings lists it"
+      },
+      "sameAs": "openSettings",
+      "steps": [
+        {
+          "open": "com.apple.Preferences"
+        },
+        {
+          "path": ["Apps", "{app}"]
+        }
+      ],
+      "variants": [
+        {
+          "ios": [17],
+          "steps": [
+            {
+              "open": "com.apple.Preferences"
+            },
+            {
+              "path": ["{app}"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "locationServices.ui",
+      "platform": "ios",
+      "intent": "Location Services (the whole phone's) on or off in Settings \u203a Privacy & Security \u203a Location Services",
+      "keywords": ["location services", "gps off", "location off"],
+      "params": {
+        "to": "on or off"
+      },
+      "sameAs": "locationServices",
+      "steps": [
+        {
+          "open": "com.apple.Preferences"
+        },
+        {
+          "path": ["Privacy & Security", "Location Services*"]
+        },
+        {
+          "toggle": "Location Services",
+          "to": "{to}"
+        },
+        {
+          "tapIf": "Turn Off"
+        }
+      ]
+    },
+    {
+      "id": "toggle.ui",
+      "platform": "ios",
+      "intent": "Turn a switch on the Settings screen now in front on or off by its row's label (iOS 27 Settings draws switch rows the accessibility tree lists as empty groups). For an app's own switch (Allow Notifications, Location), open that app's page first with appSettings.ui: the switch toggled is whichever app's page is in front",
+      "keywords": [
+        "switch",
+        "toggle",
+        "turn on",
+        "turn off",
+        "enable",
+        "disable",
+        "allow notifications"
+      ],
+      "params": {
+        "label": "the switch row's label as shown, e.g. Allow Notifications",
+        "to": "on or off"
+      },
+      "steps": [
+        {
+          "toggle": "{label}",
+          "to": "{to}"
+        }
+      ]
+    }
+  ]
+}

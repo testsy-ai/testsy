@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `@testsy-ai/mobile` (packages/mobile): plain-language tests on a local Android Emulator (Windows, macOS, Linux; adb
+  only) or iPhone Simulator (macOS). `testsy-mobile doctor` says what the computer has; `testsy-mobile run` runs a
+  request, with each check proven by the screen it was decided on. CI runs it on a real Android Emulator on Linux and
+  checks it on Windows.
+- `@testsy-ai/testsy/engine-kit`: what a device engine shares with the web engine (credentials, services, the report,
+  redaction, and the model chosen as for a web run).
 - `testsy explore --format e2e` writes the passed run as a test for e2e: exact steps on its `screen` locators, steps
   they cannot express as `agent.act`, checks as `agent.assert`.
 - Export: a check is written as an `expect` only on an element that shows the line (not one a sentence merely names),

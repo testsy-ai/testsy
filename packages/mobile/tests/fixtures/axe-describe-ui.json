@@ -1,0 +1,9 @@
+[{"type":"Application","role":"AXApplication","frame":{"x":0,"y":0,"width":393,"height":852},"enabled":true,"children":[
+  {"type":"Group","role":"AXGroup","frame":{"x":0,"y":0,"width":393,"height":852},"enabled":true,"children":[
+    {"type":"StaticText","role":"AXStaticText","AXLabel":"Sign in","frame":{"x":20,"y":90,"width":200,"height":30},"enabled":true},
+    {"type":"TextField","role":"AXTextField","AXLabel":"Email","AXUniqueId":"email","AXValue":"a@b.c","frame":{"x":20,"y":160,"width":353,"height":44},"enabled":true},
+    {"type":"SecureTextField","role":"AXSecureTextField","AXLabel":"Password","AXUniqueId":"password","frame":{"x":20,"y":220,"width":353,"height":44},"enabled":true},
+    {"type":"Button","role":"AXButton","AXLabel":"Sign in","frame":{"x":20,"y":300,"width":353,"height":48},"enabled":false},
+    {"type":"Group","role":"AXGroup","frame":{"x":0,"y":0,"width":0,"height":0},"enabled":true},
+    {"type":"Keyboard","role":"AXKeyboard","frame":{"x":0,"y":550,"width":393,"height":302},"enabled":true}
+  ]}]}]

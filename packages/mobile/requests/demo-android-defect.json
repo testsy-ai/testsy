@@ -1,0 +1,132 @@
+{
+  "platform": "android",
+  "build": "../fixtures/android/build/qa-demo.apk",
+  "device": {
+    "id": "emulator-5554"
+  },
+  "appId": "com.example.qademo",
+  "scenario": "Sign in with demo@example.test / demo123, increase Product A's quantity to 2, add it to the cart, open the cart and verify two units and a $20 subtotal, then place the synthetic order and verify the confirmation.",
+  "script": [
+    {
+      "do": "launch",
+      "reset": true
+    },
+    {
+      "do": "type",
+      "find": {
+        "any": "qa_email"
+      },
+      "text": "demo@example.test"
+    },
+    {
+      "do": "type",
+      "find": {
+        "any": "qa_password"
+      },
+      "text": "demo123"
+    },
+    {
+      "do": "tap",
+      "find": {
+        "any": "qa_login"
+      }
+    },
+    {
+      "do": "check",
+      "requirements": ["R1"]
+    },
+    {
+      "do": "tap",
+      "find": {
+        "any": "qa_qty_plus"
+      }
+    },
+    {
+      "do": "check",
+      "requirements": ["R2"]
+    },
+    {
+      "do": "tap",
+      "find": {
+        "any": "qa_add_to_cart"
+      }
+    },
+    {
+      "do": "tap",
+      "find": {
+        "any": "qa_open_cart"
+      }
+    },
+    {
+      "do": "check",
+      "requirements": ["R3", "R4"]
+    },
+    {
+      "do": "tap",
+      "find": {
+        "any": "qa_place_order"
+      }
+    },
+    {
+      "do": "check",
+      "requirements": ["R5"]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "R1",
+      "requirement": "Signing in with the demo credentials opens the product catalog.",
+      "check": {
+        "find": {
+          "any": "qa_product_title"
+        }
+      }
+    },
+    {
+      "id": "R2",
+      "requirement": "Increasing the quantity once shows quantity 2.",
+      "check": {
+        "find": {
+          "any": "qa_quantity"
+        },
+        "textIncludes": "2"
+      }
+    },
+    {
+      "id": "R3",
+      "requirement": "The cart lists two units of Product A.",
+      "check": {
+        "find": {
+          "any": "qa_cart_quantity"
+        },
+        "textIncludes": "2"
+      }
+    },
+    {
+      "id": "R4",
+      "requirement": "The cart subtotal for two units at $10 is $20.",
+      "check": {
+        "find": {
+          "any": "qa_cart_subtotal"
+        },
+        "textIncludes": "$20"
+      }
+    },
+    {
+      "id": "R5",
+      "requirement": "Placing the order shows the order confirmation.",
+      "check": {
+        "find": {
+          "any": "qa_order_confirmation"
+        }
+      }
+    }
+  ],
+  "launch": {
+    "reset": true,
+    "extras": {
+      "qaDefect": true
+    },
+    "activity": ".MainActivity"
+  }
+}

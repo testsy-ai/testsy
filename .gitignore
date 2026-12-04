@@ -6,3 +6,4 @@ testsy-runs/
 .env.local
 *.log
 *.tgz
+packages/*/fixtures/android/build/

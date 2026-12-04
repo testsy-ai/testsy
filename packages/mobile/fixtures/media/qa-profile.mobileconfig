@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- QA test configuration profile: one Web Clip (a Home Screen link to example.com). Unsigned; for test simulators only. -->
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadType</key><string>com.apple.webClip.managed</string>
+      <key>PayloadVersion</key><integer>1</integer>
+      <key>PayloadIdentifier</key><string>dev.testsy.qa.profile.webclip</string>
+      <key>PayloadUUID</key><string>6F1C2E7A-3B7D-4E7B-9A55-2C7B1D9E4A01</string>
+      <key>PayloadDisplayName</key><string>QA Web Clip</string>
+      <key>Label</key><string>QA Example</string>
+      <key>URL</key><string>https://example.com/</string>
+      <key>IsRemovable</key><true/>
+    </dict>
+  </array>
+  <key>PayloadDisplayName</key><string>QA Test Profile</string>
+  <key>PayloadDescription</key><string>A test profile for the QA device pack (a Web Clip only).</string>
+  <key>PayloadIdentifier</key><string>dev.testsy.qa.profile</string>
+  <key>PayloadOrganization</key><string>QA Device Pack</string>
+  <key>PayloadRemovalDisallowed</key><false/>
+  <key>PayloadType</key><string>Configuration</string>
+  <key>PayloadUUID</key><string>0B7E4C52-1D9A-4F3E-8C61-7A2D5E9B3C10</string>
+  <key>PayloadVersion</key><integer>1</integer>
+</dict>
+</plist>

@@ -26,6 +26,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./engine-kit": {
+      "types": "./dist/engine-kit.d.ts",
+      "import": "./dist/engine-kit.js",
+      "default": "./dist/engine-kit.js"
     }
   },
   "files": [
@@ -36,6 +41,9 @@
     "README.md",
     "LICENSE",
     "NOTICE"
+  ],
+  "workspaces": [
+    "packages/*"
   ],
   "keywords": [
     "qa",

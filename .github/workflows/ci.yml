@@ -24,3 +24,74 @@ jobs:
       - run: npm run build
       - name: Schemas are current
         run: npm run schemas && git diff --exit-code schema/
+      - name: Mobile package
+        run: npm run check -w @testsy-ai/mobile
+
+  # The mobile package on Windows, with no Mac and no shell scripts: its tests, and doctor finding adb in the SDK.
+  mobile-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check -w @testsy-ai/mobile
+      - run: npm run build -w @testsy-ai/mobile
+      - name: doctor finds adb on Windows
+        shell: bash
+        run: |
+          npx testsy-mobile doctor | tee doctor.txt || true
+          grep -q "✓ adb " doctor.txt
+
+  # A real Android Emulator on Linux: the demo app built from source, run through its scripted journey (no model), once
+  # as it is (must pass) and once with its seeded wrong-total defect (must fail on that check).
+  mobile-android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install ffmpeg
+        timeout-minutes: 5
+        run: sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y --no-install-recommends ffmpeg
+      - run: npm ci
+      - run: npm run build
+      - name: Build the demo app
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.1" "platforms;android-35" >/dev/null
+          bash packages/mobile/fixtures/android/build.sh
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            cd packages/mobile && npx tsx src/main.ts doctor
+            cd packages/mobile && npx tsx src/main.ts run --request requests/demo-android.json --adapter adb --out ../../mobile-runs/demo
+            cd packages/mobile && (npx tsx src/main.ts run --request requests/demo-android-defect.json --adapter adb --out ../../mobile-runs/defect; test $? -eq 1)
+            node -e "const r=require('./mobile-runs/defect/result.json'), s=Object.fromEntries(r.requirements.map(x=>[x.id,x.status])); console.log(r.verdict, s); if (r.verdict!=='failed' || s.R4!=='failed' || ['R1','R2','R3'].some(k=>s[k]!=='verified')) process.exit(1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-runs
+          path: mobile-runs
+          retention-days: 14

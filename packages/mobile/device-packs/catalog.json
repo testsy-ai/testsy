@@ -1,0 +1,688 @@
+{
+  "schema": "device-catalog/1",
+  "note": "Every capability the pinned images expose, from the images' own documentation (simctl help, adb cmd/pm/am/settings/content help, emulator console help) cross-checked with the Appium XCUITest / UiAutomator2 extension catalogues and AndroidWorld. status: engine = a device op the engine already has; cli = a direct command exists, to add; ui = only through the system UI (map/recipe); none = not possible on this image.",
+  "packs": {
+    "ios-27-0": {
+      "runtime": "mrt2",
+      "raw": "ios-27-0/raw"
+    },
+    "android-35": {
+      "runtime": "mrt1,mrt2,lrt1",
+      "raw": "android-35/raw"
+    }
+  },
+  "capabilities": [
+    {
+      "id": "permission.grant",
+      "category": "permissions",
+      "what": "Grant an app a permission without a prompt",
+      "ios": {
+        "status": "engine",
+        "how": "simctl privacy <udid> grant <service> <bundle>  (calendar, contacts, contacts-limited, location, location-always, photos, photos-add, media-library, microphone, motion, reminders, siri)",
+        "op": "permission",
+        "proven": "conformance.json"
+      },
+      "android": {
+        "status": "engine",
+        "how": "pm grant <pkg> <android.permission.X>; appops set <pkg> <OP> allow",
+        "op": "permission",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "permission.revoke",
+      "category": "permissions",
+      "what": "Revoke a permission (the app sees it denied)",
+      "ios": {
+        "status": "engine",
+        "how": "simctl privacy <udid> revoke <service> <bundle>",
+        "op": "permission",
+        "proven": "conformance.json"
+      },
+      "android": {
+        "status": "engine",
+        "how": "pm revoke <pkg> <perm>; appops set <pkg> <OP> deny",
+        "op": "permission",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "permission.reset",
+      "category": "permissions",
+      "what": "Reset so the app asks again",
+      "ios": {
+        "status": "cli",
+        "how": "simctl privacy <udid> reset <service|all> [bundle]"
+      },
+      "android": {
+        "status": "cli",
+        "how": "pm revoke + pm clear-permission-flags <pkg> <perm> user-set user-fixed"
+      }
+    },
+    {
+      "id": "permission.prompt",
+      "category": "permissions",
+      "what": "Answer a permission prompt on screen as the test says",
+      "ios": {
+        "status": "engine",
+        "how": "device agent taps the system alert"
+      },
+      "android": {
+        "status": "engine",
+        "how": "device agent taps the system dialog"
+      }
+    },
+    {
+      "id": "notification.post",
+      "category": "notifications",
+      "what": "Post a local test notification",
+      "ios": {
+        "status": "engine",
+        "how": "simctl push of a probe payload"
+      },
+      "android": {
+        "status": "engine",
+        "how": "cmd notification post"
+      }
+    },
+    {
+      "id": "notification.push",
+      "category": "notifications",
+      "what": "Deliver a remote push notification to the app under test (as if from its server)",
+      "ios": {
+        "status": "cli",
+        "how": "simctl push <udid> <bundle> payload.json"
+      },
+      "android": {
+        "status": "none",
+        "how": "needs the app's FCM sender; post a notification as the app is not possible without root"
+      }
+    },
+    {
+      "id": "notification.list",
+      "category": "notifications",
+      "what": "List the notifications shown",
+      "ios": {
+        "status": "engine",
+        "how": "notifications device op (Notification Center read)"
+      },
+      "android": {
+        "status": "engine",
+        "how": "dumpsys notification --noredact"
+      }
+    },
+    {
+      "id": "notification.open",
+      "category": "notifications",
+      "what": "Open a specific notification",
+      "ios": {
+        "status": "engine",
+        "how": "tapNotification (banner)"
+      },
+      "android": {
+        "status": "engine",
+        "how": "tapNotification"
+      }
+    },
+    {
+      "id": "notification.clearAll",
+      "category": "notifications",
+      "what": "Clear all notifications",
+      "ios": {
+        "status": "ui",
+        "how": "Notification Center \u2192 Clear (recipe)"
+      },
+      "android": {
+        "status": "cli",
+        "how": "cmd notification cancel-all? / service call notification 1 (verify)"
+      }
+    },
+    {
+      "id": "media.addPhotos",
+      "category": "data",
+      "what": "Put photos / videos into the gallery",
+      "ios": {
+        "status": "engine",
+        "how": "simctl addmedia <udid> <files\u2026>",
+        "op": "addPhoto",
+        "proven": "conformance.json"
+      },
+      "android": {
+        "status": "engine",
+        "how": "adb push \u2192 /sdcard/DCIM/QA + content/media scan broadcast",
+        "op": "addPhoto",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "contacts.add",
+      "category": "data",
+      "what": "Add contacts",
+      "ios": {
+        "status": "engine",
+        "how": "simctl addmedia <udid> contact.vcf (vCard)",
+        "op": "addContact",
+        "proven": "conformance.json"
+      },
+      "android": {
+        "status": "engine",
+        "how": "content insert --uri content://com.android.contacts/raw_contacts + data rows",
+        "op": "addContact",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "contacts.read",
+      "category": "data",
+      "what": "Read contacts back (verify what the app wrote)",
+      "ios": {
+        "status": "engine",
+        "how": "Contacts app (recipe) \u2014 no CLI",
+        "op": "contacts",
+        "proven": "conformance.json"
+      },
+      "android": {
+        "status": "engine",
+        "how": "content query --uri content://com.android.contacts/data",
+        "op": "contacts",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "calendar.read",
+      "category": "data",
+      "what": "Read calendar events the app wrote",
+      "ios": {
+        "status": "engine",
+        "how": "calendar device op (Calendar DB)"
+      },
+      "android": {
+        "status": "engine",
+        "how": "calendar device op (content provider)"
+      }
+    },
+    {
+      "id": "calendar.add",
+      "category": "data",
+      "what": "Add a calendar event before the test",
+      "ios": {
+        "status": "ui",
+        "how": "Calendar app (recipe)"
+      },
+      "android": {
+        "status": "engine",
+        "how": "content insert --uri content://com.android.calendar/events",
+        "op": "addEvent",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "files.add",
+      "category": "data",
+      "what": "Put a file where the Files / Downloads picker finds it",
+      "ios": {
+        "status": "ui",
+        "how": "Files app \"On My iPhone\" (recipe) or app container"
+      },
+      "android": {
+        "status": "engine",
+        "how": "test files placed on device (placeFiles) \u2192 /sdcard/Download"
+      }
+    },
+    {
+      "id": "clipboard.set",
+      "category": "data",
+      "what": "Set the clipboard",
+      "ios": {
+        "status": "engine",
+        "how": "simctl pbcopy"
+      },
+      "android": {
+        "status": "engine",
+        "how": "clipboard device op"
+      }
+    },
+    {
+      "id": "clipboard.get",
+      "category": "data",
+      "what": "Read the clipboard (verify a copy button)",
+      "ios": {
+        "status": "engine",
+        "how": "simctl pbpaste <udid>",
+        "op": "clipboardRead",
+        "proven": "conformance.json"
+      },
+      "android": {
+        "status": "none",
+        "how": "Android 15 blocks shell clipboard reads: paste into a text field and read the field"
+      }
+    },
+    {
+      "id": "keychain.addRootCert",
+      "category": "data",
+      "what": "Trust a root certificate (HTTPS through a proxy)",
+      "ios": {
+        "status": "cli",
+        "how": "simctl keychain <udid> add-root-cert"
+      },
+      "android": {
+        "status": "ui",
+        "how": "user CA via Settings (recipe); system CA needs root"
+      }
+    },
+    {
+      "id": "link.open",
+      "category": "apps",
+      "what": "Open a URL or deep link (browser or the app that handles it)",
+      "ios": {
+        "status": "cli",
+        "how": "simctl openurl <udid> <url>"
+      },
+      "android": {
+        "status": "cli",
+        "how": "am start -a android.intent.action.VIEW -d <url>"
+      }
+    },
+    {
+      "id": "app.launchTerminateBackground",
+      "category": "apps",
+      "what": "Launch / terminate / background / kill in background / app switcher",
+      "ios": {
+        "status": "engine",
+        "how": "existing device ops"
+      },
+      "android": {
+        "status": "engine",
+        "how": "existing device ops"
+      }
+    },
+    {
+      "id": "app.clearData",
+      "category": "apps",
+      "what": "Clear the app's data (fresh first run)",
+      "ios": {
+        "status": "engine",
+        "how": "reset to build (snapshots)"
+      },
+      "android": {
+        "status": "engine",
+        "how": "pm clear <pkg>"
+      }
+    },
+    {
+      "id": "app.state",
+      "category": "apps",
+      "what": "Is the app installed / running / in front",
+      "ios": {
+        "status": "engine",
+        "how": "process facts on launch/terminate"
+      },
+      "android": {
+        "status": "engine",
+        "how": "process facts; dumpsys activity"
+      }
+    },
+    {
+      "id": "share.sheet",
+      "category": "apps",
+      "what": "Act on the share sheet (Save to Files, Copy, Messages\u2026)",
+      "ios": {
+        "status": "ui",
+        "how": "share sheet recipe"
+      },
+      "android": {
+        "status": "ui",
+        "how": "share sheet recipe"
+      }
+    },
+    {
+      "id": "settings.open",
+      "category": "settings",
+      "what": "Open a specific Settings screen directly",
+      "ios": {
+        "status": "engine",
+        "how": "Settings app + UI map (iOS has no supported direct links)",
+        "op": "openSettings",
+        "proven": "conformance.json"
+      },
+      "android": {
+        "status": "engine",
+        "how": "am start -a android.settings.<ACTION> (210 actions on API 35)",
+        "op": "openSettings",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "settings.appPage",
+      "category": "settings",
+      "what": "Open the app's own page in Settings",
+      "ios": {
+        "status": "ui",
+        "how": "Settings \u2192 app (map)"
+      },
+      "android": {
+        "status": "engine",
+        "how": "am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:<pkg>",
+        "op": "openSettings",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "settings.set",
+      "category": "settings",
+      "what": "Change a system setting by key",
+      "ios": {
+        "status": "ui",
+        "how": "Settings UI (map/recipe)"
+      },
+      "android": {
+        "status": "cli",
+        "how": "settings put system|secure|global <key> <value> (376 keys)"
+      }
+    },
+    {
+      "id": "ui.appearance",
+      "category": "display",
+      "what": "Dark / light mode",
+      "ios": {
+        "status": "engine",
+        "how": "simctl ui appearance"
+      },
+      "android": {
+        "status": "engine",
+        "how": "cmd uimode night"
+      }
+    },
+    {
+      "id": "ui.textSize",
+      "category": "display",
+      "what": "Text size",
+      "ios": {
+        "status": "engine",
+        "how": "simctl ui content_size"
+      },
+      "android": {
+        "status": "engine",
+        "how": "settings put system font_scale"
+      }
+    },
+    {
+      "id": "ui.increaseContrast",
+      "category": "display",
+      "what": "Increase contrast",
+      "ios": {
+        "status": "engine",
+        "how": "simctl ui increase_contrast enabled",
+        "op": "contrast",
+        "proven": "conformance.json"
+      },
+      "android": {
+        "status": "engine",
+        "how": "settings secure high_text_contrast_enabled 1",
+        "op": "contrast",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "ui.reduceMotion",
+      "category": "display",
+      "what": "Reduce motion / animations off",
+      "ios": {
+        "status": "ui",
+        "how": "Settings \u2192 Accessibility \u2192 Motion (recipe)"
+      },
+      "android": {
+        "status": "engine",
+        "how": "settings put global animator_duration_scale 0 (+transition, window)",
+        "op": "reduceMotion",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "ui.locale",
+      "category": "display",
+      "what": "Language and region",
+      "ios": {
+        "status": "engine",
+        "how": "locale device op"
+      },
+      "android": {
+        "status": "engine",
+        "how": "locale device op"
+      }
+    },
+    {
+      "id": "ui.statusBar",
+      "category": "display",
+      "what": "Fixed time / bars / battery shown in the status bar (stable screenshots)",
+      "ios": {
+        "status": "cli",
+        "how": "simctl status_bar override --time --batteryLevel --wifiBars \u2026"
+      },
+      "android": {
+        "status": "cli",
+        "how": "demo mode: am broadcast -a com.android.systemui.demo"
+      }
+    },
+    {
+      "id": "ui.rotate",
+      "category": "display",
+      "what": "Rotate",
+      "ios": {
+        "status": "engine",
+        "how": "rotate device op"
+      },
+      "android": {
+        "status": "engine",
+        "how": "rotate device op"
+      }
+    },
+    {
+      "id": "location.set",
+      "category": "location",
+      "what": "Set GPS position",
+      "ios": {
+        "status": "engine",
+        "how": "simctl location set"
+      },
+      "android": {
+        "status": "engine",
+        "how": "emu geo fix"
+      }
+    },
+    {
+      "id": "location.route",
+      "category": "location",
+      "what": "Move along a route at a speed (delivery tracking, navigation)",
+      "ios": {
+        "status": "engine",
+        "how": "simctl location start --speed <lat,lon\u2026>",
+        "op": "locationRoute",
+        "proven": "conformance.json"
+      },
+      "android": {
+        "status": "engine",
+        "how": "emu geo fix in steps (engine-driven route)",
+        "op": "locationRoute",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "network.offline",
+      "category": "network",
+      "what": "Go offline / online",
+      "ios": {
+        "status": "none",
+        "how": "the simulator shares the Mac's network"
+      },
+      "android": {
+        "status": "engine",
+        "how": "network device op (svc wifi/data)"
+      }
+    },
+    {
+      "id": "network.airplane",
+      "category": "network",
+      "what": "Airplane mode",
+      "ios": {
+        "status": "none",
+        "how": "no radio in the simulator"
+      },
+      "android": {
+        "status": "engine",
+        "how": "cmd connectivity airplane-mode enable|disable",
+        "op": "airplane",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "network.shape",
+      "category": "network",
+      "what": "Slow / lossy network (3G, latency)",
+      "ios": {
+        "status": "none",
+        "how": "host-level only"
+      },
+      "android": {
+        "status": "cli",
+        "how": "emu network speed gsm|edge|umts|lte ; emu network delay"
+      }
+    },
+    {
+      "id": "phone.call",
+      "category": "telephony",
+      "what": "Incoming call",
+      "ios": {
+        "status": "none",
+        "how": "no phone in the simulator"
+      },
+      "android": {
+        "status": "engine",
+        "how": "emu gsm call <number>"
+      }
+    },
+    {
+      "id": "phone.sms",
+      "category": "telephony",
+      "what": "Incoming SMS",
+      "ios": {
+        "status": "none",
+        "how": "no phone in the simulator"
+      },
+      "android": {
+        "status": "engine",
+        "how": "emu sms send <number> <text>"
+      }
+    },
+    {
+      "id": "phone.number",
+      "category": "telephony",
+      "what": "Set the device's own phone number",
+      "ios": {
+        "status": "none",
+        "how": "none"
+      },
+      "android": {
+        "status": "cli",
+        "how": "emu phonenumber <number>"
+      }
+    },
+    {
+      "id": "power.battery",
+      "category": "power",
+      "what": "Battery level / charging / battery saver",
+      "ios": {
+        "status": "engine",
+        "how": "status bar override only (display)",
+        "op": "battery",
+        "proven": "conformance.json"
+      },
+      "android": {
+        "status": "engine",
+        "how": "emu power capacity <0-100>; emu power ac on|off; settings global low_power 1",
+        "op": "battery",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "sensor.shake",
+      "category": "sensors",
+      "what": "Shake",
+      "ios": {
+        "status": "engine",
+        "how": "shake device op"
+      },
+      "android": {
+        "status": "engine",
+        "how": "shake device op"
+      }
+    },
+    {
+      "id": "sensor.values",
+      "category": "sensors",
+      "what": "Set accelerometer / gyroscope / light / proximity values",
+      "ios": {
+        "status": "none",
+        "how": "none"
+      },
+      "android": {
+        "status": "cli",
+        "how": "emu sensor set <name> <values>"
+      }
+    },
+    {
+      "id": "biometric",
+      "category": "sensors",
+      "what": "Face ID / fingerprint: match or fail",
+      "ios": {
+        "status": "engine",
+        "how": "biometric device op"
+      },
+      "android": {
+        "status": "engine",
+        "how": "emu finger touch"
+      }
+    },
+    {
+      "id": "camera.feed",
+      "category": "camera",
+      "what": "Show a chosen image to the camera (scan a QR / document / photo)",
+      "ios": {
+        "status": "none",
+        "how": "the iOS Simulator has no camera"
+      },
+      "android": {
+        "status": "engine",
+        "how": "emu virtualscene-image <wall|table> <file> (virtual scene camera)",
+        "op": "cameraImage",
+        "proven": "conformance.json"
+      }
+    },
+    {
+      "id": "hardware.buttons",
+      "category": "hardware",
+      "what": "Home, lock, volume, app switcher",
+      "ios": {
+        "status": "engine",
+        "how": "existing device ops"
+      },
+      "android": {
+        "status": "engine",
+        "how": "existing device ops"
+      }
+    },
+    {
+      "id": "screen.record",
+      "category": "hardware",
+      "what": "Screen recording / screenshot",
+      "ios": {
+        "status": "engine",
+        "how": "engine records every run"
+      },
+      "android": {
+        "status": "engine",
+        "how": "engine records every run"
+      }
+    }
+  ]
+}

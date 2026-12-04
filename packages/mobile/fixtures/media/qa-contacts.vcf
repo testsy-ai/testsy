@@ -1,0 +1,21 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Avery;Quinn;;;
+FN:Quinn Avery
+TEL;TYPE=CELL:+61 400 000 101
+EMAIL:quinn.avery@qa.example.com
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Blake;Robin;;;
+FN:Robin Blake
+TEL;TYPE=CELL:+61 400 000 102
+EMAIL:robin.blake@qa.example.com
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Avery;Quinn;;;
+FN:Quinn Avery
+TEL;TYPE=CELL:+61 400 000 101
+EMAIL:quinn.avery@qa.example.com
+END:VCARD

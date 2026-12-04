@@ -1,0 +1,72 @@
+{
+  "name": "@testsy-ai/mobile",
+  "version": "0.1.0",
+  "description": "Testsy for mobile apps: plain-language tests run on a local Android Emulator (Windows, macOS, Linux) or iPhone Simulator (macOS), with each check proven by the screen it was decided on.",
+  "license": "Apache-2.0",
+  "author": "Testsy",
+  "homepage": "https://github.com/testsy-ai/testsy/tree/main/packages/mobile#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/testsy-ai/testsy.git",
+    "directory": "packages/mobile"
+  },
+  "bugs": {
+    "url": "https://github.com/testsy-ai/testsy/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "bin": {
+    "testsy-mobile": "dist/main.js"
+  },
+  "files": [
+    "dist",
+    "device-packs/recipes.json",
+    "device-packs/catalog.json",
+    "fixtures/media",
+    "android-tree",
+    "android-touch",
+    "tools",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "keywords": [
+    "qa",
+    "testing",
+    "mobile",
+    "android",
+    "ios",
+    "emulator",
+    "simulator",
+    "ai",
+    "agent"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "tsx --test \"tests/**/*.test.ts\"",
+    "check": "npm run typecheck && npm test",
+    "testsy-mobile": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "zod": "3.25.76",
+    "zod-to-json-schema": "3.25.2"
+  },
+  "peerDependencies": {
+    "@testsy-ai/testsy": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@testsy-ai/testsy": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@testsy-ai/testsy": "file:../..",
+    "@types/node": "22.19.0",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}

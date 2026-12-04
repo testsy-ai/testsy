@@ -1,0 +1,16 @@
+{
+  "ui_schema": { "platform": "android" },
+  "elements": [
+    { "b": "[0,0][1080,2400]", "cls": "android.widget.FrameLayout", "rid": "android:id/content", "c": [
+      { "b": "[0,120][1080,250]", "txt": "Sign in", "cls": "android.widget.TextView" },
+      { "b": "[48,400][1032,540]", "rid": "com.example:id/email", "hint": "Email", "cls": "android.widget.EditText", "focused": true },
+      { "b": "[48,600][1032,740]", "rid": "com.example:id/password", "hint": "Password", "cls": "android.widget.EditText" },
+      { "b": "[48,800][1032,940]", "txt": "Sign in", "cls": "android.widget.Button", "clickable": true, "enabled": false },
+      { "b": "[0,1000][1080,2200]", "cls": "androidx.recyclerview.widget.RecyclerView", "scroll": true, "c": [
+        { "b": "[0,1000][1080,1200]", "rid": "com.example:id/row", "txt": "Product A ($10)", "clickable": true },
+        { "b": "[0,1200][1080,1400]", "rid": "com.example:id/row", "txt": "Product B ($12.50)", "clickable": true }
+      ] },
+      { "b": "[900,2250][1060,2380]", "a11y": "Settings", "cls": "android.widget.ImageButton", "clickable": true }
+    ] }
+  ]
+}

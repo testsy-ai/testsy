@@ -5,9 +5,24 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['**/node_modules/**', 'dist/**', 'fixtures/**', 'testsy-runs/**', '.qa/**']),
+  globalIgnores([
+    '**/node_modules/**',
+    'dist/**',
+    'fixtures/**',
+    'testsy-runs/**',
+    '.qa/**',
+    'packages/*/dist/**',
+    'packages/*/fixtures/**',
+    'packages/*/tests/fixtures/**',
+  ]),
   {
-    files: ['src/**/*.ts', 'tests/**/*.ts', 'scripts/**/*.ts'],
+    files: [
+      'src/**/*.ts',
+      'tests/**/*.ts',
+      'scripts/**/*.ts',
+      'packages/*/src/**/*.ts',
+      'packages/*/tests/**/*.ts',
+    ],
     extends: [js.configs.recommended, tseslint.configs.recommended],
     rules: {
       '@typescript-eslint/no-explicit-any': 'warn',
