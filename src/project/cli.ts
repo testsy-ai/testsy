@@ -20,7 +20,7 @@ export const PROJECT_USAGE = `Project commands:
   run      [files...] [--grep <re>] [--tag <t>] [--headed] [--retries <n>] [--workers <n>] [--reporter list,junit,markdown,json,dot]
            [--no-cache] [--strict-cache] [--no-heal] [--last-failed] [--model <provider/model>]
   list     [files...] [--grep <re>] [--tag <t>]    the tests run would run
-  explore  <url> "<what to test>" [--name <n>] [--file <path>] [--format testsy|playwright] [--headed] [--force]
+  explore  <url> "<what to test>" [--name <n>] [--file <path>] [--format testsy|playwright|e2e] [--headed] [--force]
            [--no-export] [--no-verify] [--model <provider/model>] | --from <run dir>         run it from plain words, export the passed run as a test file
   doctor                                           check Node, browser, ffmpeg, model, config, tests, app
   guide    [topic]                                 the agent skill and its references (setup, writing-tests, explore,
@@ -115,9 +115,9 @@ export async function cmdExplore(args: string[], signal?: AbortSignal): Promise<
   const p = parseArgs(args, ['name', 'file', 'format', 'from', 'model']);
   if (one(p, 'model')) process.env.TESTSY_MODEL = one(p, 'model');
   const config = await loadConfig();
-  const format = (one(p, 'format') ?? 'testsy') as 'testsy' | 'playwright';
-  if (!['testsy', 'playwright'].includes(format))
-    throw new ConfigError('--format must be testsy or playwright');
+  const format = (one(p, 'format') ?? 'testsy') as 'testsy' | 'playwright' | 'e2e';
+  if (!['testsy', 'playwright', 'e2e'].includes(format))
+    throw new ConfigError('--format must be testsy, playwright or e2e');
   if (one(p, 'from')) {
     const r = await exportFrom(one(p, 'from')!, config, {
       format,

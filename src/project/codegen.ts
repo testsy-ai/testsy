@@ -3,9 +3,21 @@
  * element it used), its trace (what each step meant, where a click landed) and its captures (the values checks were
  * decided on). Output: a `.testsy.ts` file where each part of the plan is an `agent.act(goal, exact steps)` (the agent
  * takes over only if the exact steps stop working), each value the run read is an `expect`, and each check is an
- * `agent.assert` that keeps its screenshot as proof. `format: 'playwright'` writes a plain Playwright test instead.
+ * `agent.assert` that keeps its screenshot as proof. `format: 'playwright'` writes a plain Playwright test instead, and
+ * `format: 'e2e'` a test for e2e (github.com/tester-army/e2e): exact steps on its `screen` locators, a step its
+ * locators cannot express as `agent.act`, each check as `agent.assert`.
  */
 import type { StepSignature, WarmLock } from '../warm/schema.js';
+import {
+  actionCode,
+  e2eLocatorCode,
+  locatorCode,
+  q,
+  relativeUrl,
+  type ExportFormat,
+} from './codegen-steps.js';
+
+export { e2eLocatorCode, locatorCode, type ExportFormat } from './codegen-steps.js';
 
 export interface ExportInput {
   lock: WarmLock;
@@ -15,7 +27,7 @@ export interface ExportInput {
   observation: (id: string) => any | null;
   name: string;
   baseURL?: string;
-  format?: 'testsy' | 'playwright';
+  format?: ExportFormat;
 }
 export interface ExportResult {
   code: string;
@@ -24,7 +36,6 @@ export interface ExportResult {
   dropped: string[];
 }
 
-const q = (s: string) => JSON.stringify(s);
 const NO_EFFECT =
   /no (observed|visible) effect|had no effect|none-observed|did not (change|work|toggle)|nothing (changed|happened)/i;
 const UNDO = /\b(restore|undo|revert|back to)\b/i;
@@ -50,6 +61,17 @@ export function keptSteps(
 ): { kept: any[]; dropped: string[] } {
   const drop = new Map<number, string>();
   const what = (s: any) => trace.get(s.id)?.intent?.description ?? s.action?.type;
+  // The run saw the step change the page: the next turn confirmed its effect, or elements appeared or went. A step
+  // that did something is never an attempt the next one replaced, even on the same element (a calendar's next-month
+  // arrow pressed twice to go two months on).
+  const didSomething = (s: any) => {
+    const t = trace.get(s.id);
+    return (
+      t?.effect?.assessment === 'confirmed' ||
+      !!t?.changes?.appeared?.length ||
+      !!t?.changes?.disappeared?.length
+    );
+  };
   steps.forEach((s, n) => {
     if (s.kind !== 'act') return;
     if (NO_EFFECT.test(s.expect?.outcome ?? ''))
@@ -75,7 +97,8 @@ export function keptSteps(
       prev.requirements?.[0] === s.requirements?.[0] &&
       sameTarget(prev, s) &&
       !TOGGLES.has(s.target?.role) &&
-      (prev.action?.count ?? 1) === 1
+      (prev.action?.count ?? 1) === 1 &&
+      !didSomething(prev)
     )
       drop.set(n - 1, `${prev.id}: ${what(prev)} (an attempt the next step replaced)`);
     // The same thing clicked through another element right after (a label, then its row): the first was an attempt.
@@ -87,7 +110,8 @@ export function keptSteps(
       prev.requirements?.[0] === s.requirements?.[0] &&
       !!prev.target?.text?.trim() &&
       prev.target.text.trim() === s.target?.text?.trim() &&
-      prev.target.structureKey !== s.target?.structureKey
+      prev.target.structureKey !== s.target?.structureKey &&
+      !didSomething(prev)
     )
       drop.set(n - 1, `${prev.id}: ${what(prev)} (an attempt the next step replaced)`);
   });
@@ -116,109 +140,6 @@ export function keptSteps(
         drop.set(n, `${steps[n].id}: ${what(steps[n])} (a toggle the run set back)`);
   return { kept: steps.filter((_, n) => !drop.has(n)), dropped: [...drop.values()] };
 }
-const NAMED_ROLES = new Set([
-  'button',
-  'link',
-  'tab',
-  'menuitem',
-  'option',
-  'checkbox',
-  'radio',
-  'heading',
-  'switch',
-  'treeitem',
-]);
-
-/** Playwright locator code for an element signature: test id, then role and name, then text, then CSS. */
-export function locatorCode(s: StepSignature): string {
-  // The signature's ordinal counts elements of the same structure, not of the same role and name: it applies only to
-  // locators that select by structure (a test id with no text, CSS). Elsewhere an ambiguous locator fails loudly.
-  const nth = s.ordinal ? `.nth(${s.ordinal})` : '';
-  const text = s.text?.trim();
-  if (s.sig?.testid)
-    return (
-      `page.getByTestId(${q(s.sig.testid)})` + (text ? `.filter({ hasText: ${q(text)} })` : nth)
-    );
-  if (s.role && s.name) return `page.getByRole(${q(s.role)}, { name: ${q(s.name)}, exact: true })`;
-  if (s.role && text && NAMED_ROLES.has(s.role) && text.length <= 80)
-    return `page.getByRole(${q(s.role)}, { name: ${q(text)} })`;
-  if (s.sig?.id && /^[A-Za-z][\w-]*$/.test(s.sig.id)) return `page.locator(${q('#' + s.sig.id)})`;
-  if (s.sig?.attrName) return `page.locator(${q(`${s.tag}[name="${s.sig.attrName}"]`)})` + nth;
-  if (text && text.length <= 80) return `page.getByText(${q(text)}, { exact: true })`;
-  const cls = (s.sig?.classes ?? [])
-    .filter((c) => /^[A-Za-z][\w-]*$/.test(c))
-    .map((c) => '.' + c)
-    .join('');
-  return `page.locator(${q(s.tag + cls)})` + (s.ordinal ? nth : '.first()');
-}
-
-/** One engine action as Playwright code, or null when it is a gesture only the agent replays. */
-function actionCode(
-  step: any,
-  traceEntry: any,
-  observation: ExportInput['observation'],
-  pw: boolean,
-): string | null {
-  const a = step.action ?? {};
-  const secret = (name: string, field: string) =>
-    pw
-      ? `process.env.${name.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}_${field.toUpperCase()}!`
-      : `credential(${q(name)}).${field}`;
-  const loc = step.target ? locatorCode(step.target) : null;
-  switch (a.type) {
-    case 'fill':
-      return loc && `await ${loc}.fill(${q(a.text ?? '')});`;
-    case 'fill_credential':
-      return (
-        loc &&
-        `await ${loc}.fill(${secret(a.credential, a.field === 'password' ? 'password' : 'username')});`
-      );
-    case 'select':
-      return loc && `await ${loc}.selectOption({ label: ${q(a.option)} });`;
-    case 'check':
-      return loc && `await ${loc}.${a.checked === false ? 'uncheck' : 'check'}();`;
-    case 'hover':
-      return loc && `await ${loc}.hover();`;
-    case 'press':
-      return loc ? `await ${loc}.press(${q(a.key)});` : `await page.keyboard.press(${q(a.key)});`;
-    case 'type_text':
-      return `await page.keyboard.type(${q(a.text)});`;
-    case 'back':
-      return `await page.goBack();`;
-    case 'wait':
-      return `await page.waitForTimeout(${(a.seconds ?? 1) * 1000});`;
-    case 'scroll':
-      return `await page.mouse.wheel(0, ${a.direction === 'up' ? -600 : 600});`;
-    case 'open':
-    case 'revisit':
-      return `await page.goto(${q(a.url)});`;
-    case 'click_at':
-      return `await page.mouse.click(${Math.round(a.x)}, ${Math.round(a.y)});`;
-    case 'click': {
-      if (!loc) return null;
-      const opts: string[] = [];
-      if (a.button && a.button !== 'left') opts.push(`button: ${q(a.button)}`);
-      if (a.modifiers?.length) opts.push(`modifiers: ${JSON.stringify(a.modifiers)}`);
-      const at =
-        a.viaCoordinates ??
-        (traceEntry?.metadata?.click_x !== undefined && step.target?.role === 'listitem'
-          ? { x: traceEntry.metadata.click_x, y: traceEntry.metadata.click_y }
-          : null);
-      if (at && traceEntry?.before && a.ref) {
-        const el = observation(traceEntry.before)?.elements?.find((e: any) => e.ref === a.ref);
-        if (el?.at)
-          opts.push(
-            `position: { x: ${Math.round(at.x - el.at[0])}, y: ${Math.round(at.y - el.at[1])} }`,
-          );
-      }
-      const o = opts.length ? `{ ${opts.join(', ')} }` : '';
-      return `await ${loc}.${a.count === 2 ? 'dblclick' : 'click'}(${a.count === 3 ? `{ clickCount: 3${opts.length ? ', ' + opts.join(', ') : ''} }` : o});`;
-    }
-    default:
-      return null;
-  }
-}
-
 /**
  * Exact checks for a value the run read: each distinct line of the value (a line inside a longer one is dropped), on
  * the target whose own text it contains, test ids first. A line no target shows is left to the agent.assert.
@@ -236,19 +157,16 @@ export function valueChecks(value: string, targets: StepSignature[]): [StepSigna
   const ordered = [...targets].sort((a, b) => Number(!!b.sig?.testid) - Number(!!a.sig?.testid));
   const out: [StepSignature, string][] = [];
   for (const line of kept) {
+    // An element shows a line when the line is its own text, or its own text and a short part a child element holds
+    // (the count in "<strong>1</strong> item left"). A sentence that merely names it (an instruction "pick exactly
+    // Trail Mix 500 g" above the option "Trail Mix 500 g") is not on it: that line is left to the assert.
     const t = ordered.find((t) => {
       const own = t.text?.trim();
-      return !!own && (line === own || line.includes(own));
+      return !!own && (line === own || (line.includes(own) && line.length - own.length <= 12));
     });
     if (t) out.push([t, line]);
   }
   return out.slice(0, 3);
-}
-
-function relativeUrl(url: string, baseURL?: string) {
-  if (!baseURL) return url;
-  const b = baseURL.replace(/\/$/, '');
-  return url.startsWith(b + '/') || url === b ? url.slice(b.length) || '/' : url;
 }
 
 /**
@@ -265,8 +183,21 @@ export function checkTimeout(capture: any, trace: any[]): number | undefined {
   return gap > 4000 ? Math.min(30000, Math.ceil((gap * 1.5) / 1000) * 1000) : undefined;
 }
 
+/**
+ * An observation the plan holds that is a claim about the page, worth an agent.assert. A plan also lists reading steps
+ * ("Identify the member the alert is about", "Read the required date"): instructions that feed later steps, whose
+ * values the export already turns into expects. Judged as claims they read as nonsense, so they get no assert.
+ */
+const READING =
+  /^(identify|read|note|find|determine|remember|record|locate|preserve|retain|look up|get)\b/i;
+const isClaim = (o: any) =>
+  o?.kind === 'observation' && !READING.test(String(o.requirement).trim());
+
 export function exportTest(i: ExportInput): ExportResult {
-  const pw = i.format === 'playwright';
+  const pw = i.format === 'playwright',
+    e2e = i.format === 'e2e';
+  // Exact steps listed under a comment (Playwright, e2e) or wrapped in agent.act with the agent as fallback (Testsy).
+  const plain = pw || e2e;
   const obligations = new Map<string, any>(i.lock.contract.obligations.map((o: any) => [o.id, o]));
   const traceById = new Map<string, any>(
     i.trace.filter((t) => t.op === 'act').map((t) => [t.id, t]),
@@ -276,7 +207,8 @@ export function exportTest(i: ExportInput): ExportResult {
   const agentOnly: string[] = [],
     dropped: string[] = [];
   const say = (line = '') => body.push(line ? '  ' + line : '');
-  say(`await page.goto(${q(relativeUrl(i.lock.request.url, i.baseURL))});`);
+  const start = q(relativeUrl(i.lock.request.url, i.baseURL));
+  say(e2e ? `await app.open(${start});` : `await page.goto(${start});`);
   // The last capture step of each observation check, so its agent.assert follows the values it rests on.
   const { kept, dropped: left } = keptSteps(i.lock.steps, traceById);
   dropped.push(...left);
@@ -294,7 +226,7 @@ export function exportTest(i: ExportInput): ExportResult {
     }
     const goal = obligations.get(group.req)?.requirement ?? group.goals.join('; ');
     say();
-    if (pw) {
+    if (plain) {
       say(`// ${goal}`);
       for (const l of group.lines) say(l);
     } else {
@@ -310,7 +242,7 @@ export function exportTest(i: ExportInput): ExportResult {
       const req = s.requirements[0] ?? s.id;
       if (group && group.req !== req) flush();
       group ??= { req, lines: [], goals: [] };
-      const code = actionCode(s, t, i.observation, pw);
+      const code = actionCode(s, t, i.observation, i.format ?? 'testsy', i.baseURL);
       const what = t?.intent?.description ?? s.reason ?? s.action?.type;
       if (code) group.lines.push(code);
       else {
@@ -320,7 +252,7 @@ export function exportTest(i: ExportInput): ExportResult {
             `// TODO: ${what} (a ${s.action?.type} the engine performed; write it by hand)`,
           );
         else {
-          // A gesture Playwright code cannot express well: the agent does this part.
+          // A step the exact code cannot express well (a gesture; in e2e, a target only CSS finds): the agent does it.
           flush();
           say();
           say(`await agent.act(${q(what)});`);
@@ -335,18 +267,17 @@ export function exportTest(i: ExportInput): ExportResult {
     const checks =
       s.kind === 'capture' && c?.value ? valueChecks(String(c.value), s.targets ?? []) : [];
     const wait = checks.length ? checkTimeout(c, i.trace) : undefined;
-    for (const [t, v] of checks)
+    const located = checks
+      .map(([t, v]) => [e2e ? e2eLocatorCode(t) : locatorCode(t), v] as const)
+      .filter(([loc]) => loc);
+    for (const [loc, v] of located)
       say(
-        `await expect(${locatorCode(t)}).toContainText(${q(v)}${wait ? `, { timeout: ${wait} }` : ''}); // ${s.name}`,
+        `await expect(${loc}).toContainText(${q(v)}${wait ? `, { timeout: ${wait} }` : ''}); // ${s.name}`,
       );
-    if (!checks.length && !pw)
+    if (!located.length && !pw)
       say(`// ${s.name}: read from the screen (${s.subject}, ${s.property}); checked below`);
     for (const r of s.requirements)
-      if (
-        lastCapture.get(r) === n &&
-        !asserted.has(r) &&
-        obligations.get(r)?.kind === 'observation'
-      ) {
+      if (lastCapture.get(r) === n && !asserted.has(r) && isClaim(obligations.get(r))) {
         asserted.add(r);
         if (pw) say(`// check: ${obligations.get(r).requirement}`);
         else say(`await agent.assert(${q(obligations.get(r).requirement)});`);
@@ -354,19 +285,28 @@ export function exportTest(i: ExportInput): ExportResult {
   });
   flush();
   for (const [id, o] of obligations)
-    if (o.kind === 'observation' && !asserted.has(id)) {
+    if (isClaim(o) && !asserted.has(id)) {
       say();
       say(pw ? `// check: ${o.requirement}` : `await agent.assert(${q(o.requirement)});`);
     }
-  const needsCredential = body.some((l) => l.includes('credential('));
+  const needsCredential = body.some((l) => /credentials?(\.user)?\(/.test(l));
   const head = pw
     ? [`import { test, expect } from '@playwright/test';`]
-    : [`import { test } from '@testsy-ai/testsy';`];
+    : e2e
+      ? [
+          `import { test } from '@e2e-dev/web';`,
+          `import { expect${needsCredential ? ', credentials' : ''} } from 'e2e';`,
+        ]
+      : [`import { test } from '@testsy-ai/testsy';`];
   const scenario = i.lock.request.scenario
     .split('\n')
     .map((l) => ' * ' + l)
     .join('\n');
-  const args = pw ? '{ page }' : `{ page, agent, expect${needsCredential ? ', credential' : ''} }`;
+  const args = pw
+    ? '{ page }'
+    : e2e
+      ? '{ app, agent, screen }'
+      : `{ page, agent, expect${needsCredential ? ', credential' : ''} }`;
   const code = [
     ...head,
     '',

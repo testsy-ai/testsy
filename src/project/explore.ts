@@ -13,7 +13,14 @@ import { compileWarmLockV12 as compileWarmLock } from '../warm/lock.js';
 import { runModel } from '../model/run-model.js';
 import { chooseModel, modelFor } from '../model/select.js';
 import { openAIRedact } from '../common/redact.js';
-import { exportTest } from './codegen.js';
+import { exportTest, type ExportFormat } from './codegen.js';
+
+/** The file each export format writes: a Testsy test, a Playwright spec, or an e2e test. */
+const EXTENSION: Record<ExportFormat, string> = {
+  testsy: '.testsy.ts',
+  playwright: '.spec.ts',
+  e2e: '.e2e.ts',
+};
 import type { ResolvedConfig } from './config.js';
 import { collectTests } from './load.js';
 import { runTests } from './runner.js';
@@ -22,7 +29,7 @@ export interface ExploreOptions {
   name?: string;
   /** Where the test file goes (default: <testDir>/<name>.testsy.ts). */
   file?: string;
-  format?: 'testsy' | 'playwright';
+  format?: ExportFormat;
   headed?: boolean;
   force?: boolean;
   /** false: report only, no test file. */
@@ -150,10 +157,10 @@ export async function explore(
     ...(c.baseURL ? { baseURL: c.baseURL } : {}),
     format: o.format ?? 'testsy',
   });
-  const ext = o.format === 'playwright' ? '.spec.ts' : '.testsy.ts';
+  const ext = EXTENSION[o.format ?? 'testsy'];
   const file = o.file ? join(c.root, o.file) : join(c.testDir, slug(name) + ext);
   if (existsSync(file) && !o.force) {
-    const alt = file.replace(/(\.testsy|\.spec)\.ts$/, `-${Date.now().toString(36)}$1.ts`);
+    const alt = file.replace(/(\.testsy|\.spec|\.e2e)\.ts$/, `-${Date.now().toString(36)}$1.ts`);
     log(
       `${relative(c.root, file)} exists; writing ${relative(c.root, alt)} (use --force to replace)`,
     );
@@ -167,7 +174,7 @@ export async function explore(
   if (exp.agentOnly.length) log(`  left to the agent: ${exp.agentOnly.join('; ')}`);
   if (exp.dropped.length) log(`  left out: ${exp.dropped.join('; ')}`);
   const verified =
-    o.format === 'playwright' || o.verify === false
+    (o.format ?? 'testsy') !== 'testsy' || o.verify === false
       ? undefined
       : await verifyExport(file, c, o, log);
   return {
@@ -225,7 +232,7 @@ async function verifyExport(
 export async function exportFrom(
   runDir: string,
   c: ResolvedConfig,
-  o: { name?: string; format?: 'testsy' | 'playwright'; file?: string } = {},
+  o: { name?: string; format?: ExportFormat; file?: string } = {},
 ) {
   const lock = JSON.parse(await readFile(join(runDir, 'warm-lock.json'), 'utf8'));
   const read = (f: string) => JSON.parse(readFileSync(join(runDir, f), 'utf8'));
@@ -245,8 +252,7 @@ export async function exportFrom(
     ? join(c.root, o.file)
     : join(
         c.testDir,
-        slug(o.name ?? lock.request.scenario.split(/[.\n]/)[0]) +
-          (o.format === 'playwright' ? '.spec.ts' : '.testsy.ts'),
+        slug(o.name ?? lock.request.scenario.split(/[.\n]/)[0]) + EXTENSION[o.format ?? 'testsy'],
       );
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, exp.code);

@@ -15,12 +15,14 @@ npx testsy explore /todomvc "Add the todos Buy milk and Walk the dog, mark Buy m
    - each check becomes `agent.assert(check)`, which keeps its screenshot as proof.
    Steps Playwright code cannot express well (drags on a canvas, gestures) become `agent.act(goal)` alone.
    Exploration the run did on the way is left out: clicks it saw do nothing, and toggles it undid.
-3. The exported test is run twice on its own. "Checked" means it passed both times on its exact steps; otherwise the
+3. The exported test (the default Testsy format) is run twice on its own. "Checked" means it passed both times on its exact steps; otherwise the
    output says which step healed or failed, so you can fix the file before committing it (`--no-verify` skips this).
 4. Run it from then on with `npx testsy run`.
 
 Options: `--name`, `--file <path>`, `--force` (replace an existing file), `--format playwright` (a plain
-`@playwright/test` spec: no agent, no model, checks as comments), `--no-export` (report only), `--no-verify`,
+`@playwright/test` spec: no agent, no model, checks as comments), `--format e2e` (a `.e2e.ts` test for
+[e2e](https://github.com/tester-army/e2e): exact steps on its `screen` locators, a step they cannot express as
+`agent.act`, checks as `agent.assert`; run it with `npx e2e run`), `--no-export` (report only), `--no-verify`,
 `--from <run dir>` (export a past run again), `--headed`.
 
 A run that does not pass exports nothing: fix the app, or say more precisely what to test. An explore run costs a few

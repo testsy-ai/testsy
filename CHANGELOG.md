@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `testsy explore --format e2e` writes the passed run as a test for e2e: exact steps on its `screen` locators, steps
+  they cannot express as `agent.act`, checks as `agent.assert`.
+- Export: a check is written as an `expect` only on an element that shows the line (not one a sentence merely names),
+  and a plan's reading steps ("Read the required date") are no longer exported as asserts.
+- README: what Testsy is for, and docs/benchmark.md (e2e's web benchmark, side by side).
 - Choose the model with `model: 'provider/model'` in the config, `--model`, or `TESTSY_MODEL`: `openai`, `anthropic`,
   `openrouter`, `ollama`, `compatible`. `doctor` shows the model, its key and whether the dollar cap applies.
 - `anthropic/…` models use Anthropic's Messages API with prompt caching (tools, instructions and history are read

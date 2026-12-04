@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   checkTimeout,
   exportTest,
+  e2eLocatorCode,
   keptSteps,
   locatorCode,
   valueChecks,
@@ -96,6 +97,94 @@ const lockFor = (url: string): any => ({
   ],
 });
 
+test("export to e2e: its screen takes the same queries; a CSS-only target or a role outside its vocabulary is the agent's", () => {
+  assert.equal(
+    e2eLocatorCode(sig({ tag: 'button', role: 'button', name: 'Save' })),
+    'screen.getByRole("button", { name: "Save", exact: true })',
+  );
+  assert.equal(e2eLocatorCode(sig({ tag: 'div', sig: { classes: ['card'] } as any })), null);
+  assert.equal(e2eLocatorCode(sig({ tag: 'div', role: 'generic', name: 'Panel' })), null);
+});
+
+test('export: a click that changed the page is kept even when the same button is clicked next; a name many elements share gets its place', () => {
+  const next = sig({ tag: 'button', role: 'button', name: 'Next month', structureKey: 'nav' });
+  const suspend = sig({ tag: 'button', role: 'button', name: 'Suspend', structureKey: 'row-btn' });
+  const lock: any = {
+    request: {
+      url: 'https://app.test/',
+      scenario: 'Go two months on, then suspend the second member',
+    },
+    contract: { obligations: [{ id: 'go', kind: 'action', requirement: 'Go on and suspend.' }] },
+    steps: [
+      {
+        id: 'a1',
+        kind: 'act',
+        action: { type: 'click', ref: 'e1' },
+        target: next,
+        requirements: ['go'],
+        expect: {},
+      },
+      {
+        id: 'a2',
+        kind: 'act',
+        action: { type: 'click', ref: 'e1' },
+        target: next,
+        requirements: ['go'],
+        expect: {},
+      },
+      {
+        id: 'a3',
+        kind: 'act',
+        action: { type: 'click', ref: 'e9' },
+        target: suspend,
+        requirements: ['go'],
+        expect: {},
+      },
+    ],
+  };
+  const trace = [
+    { id: 'a1', op: 'act', effect: { assessment: 'confirmed' } },
+    { id: 'a2', op: 'act', effect: { assessment: 'confirmed' } },
+    { id: 'a3', op: 'act', before: 's3', effect: { assessment: 'confirmed' } },
+  ];
+  const row = (ref: string, y: number) => ({
+    ref,
+    tag: 'button',
+    name: 'Suspend',
+    at: [10, y, 50, 20],
+  });
+  const observation = (id: string) =>
+    id === 's3' ? { elements: [row('e9', 140), row('e8', 100), row('e7', 180)] } : null;
+  for (const format of ['testsy', 'e2e'] as const) {
+    const ex = exportTest({ lock, trace, captures: [], observation, name: 'two months', format });
+    assert.equal(ex.code.match(/name: "Next month"/g)?.length, 2, `${format}: both clicks kept`);
+    assert.match(
+      ex.code,
+      /getByRole\("button", \{ name: "Suspend", exact: true \}\)\.nth\(1\)\.click\(\)/,
+    );
+  }
+});
+
+test('export: a reading step of the plan is not exported as an assert', () => {
+  const lock: any = {
+    request: { url: 'https://shop.test/', scenario: 'Book the date the page asks for' },
+    contract: {
+      obligations: [
+        { id: 'read', kind: 'observation', requirement: 'Read the exact date the page requires.' },
+        {
+          id: 'done',
+          kind: 'observation',
+          requirement: 'The page says the appointment is booked.',
+        },
+      ],
+    },
+    steps: [],
+  };
+  const ex = exportTest({ lock, trace: [], captures: [], observation: () => null, name: 'books' });
+  assert.doesNotMatch(ex.code, /agent\.assert\("Read the exact date/);
+  assert.match(ex.code, /agent\.assert\("The page says the appointment is booked\."\)/);
+});
+
 test('export: locators prefer test id, then role and name, then text', () => {
   assert.equal(
     locatorCode(sig({ tag: 'li', text: 'Buy milk', sig: { testid: 'todo-item' } })),
@@ -164,6 +253,35 @@ test('export: a passed run becomes agent.act with exact steps, expects from capt
     });
     assert.match(pw.code, /from '@playwright\/test'/);
     assert.doesNotMatch(pw.code, /agent\./);
+    // The same run as an e2e test: exact steps on e2e's screen locators under the goal, the drag left to its agent.
+    const e2e = exportTest({
+      lock,
+      trace: [],
+      captures,
+      observation: () => null,
+      name: 'adds a todo',
+      baseURL: app.url,
+      format: 'e2e',
+    });
+    assert.match(
+      e2e.code,
+      /import \{ test \} from '@e2e-dev\/web';\nimport \{ expect \} from 'e2e';/,
+    );
+    assert.match(
+      e2e.code,
+      /test\("adds a todo", async \(\{ app, agent, screen \}\) => \{\n\s+await app\.open\("\/"\);/,
+    );
+    assert.match(
+      e2e.code,
+      /\/\/ Add the todo Buy milk\.\n\s+await screen\.getByRole\("textbox", \{ name: "New todo", exact: true \}\)\.fill\("Buy milk"\);/,
+    );
+    assert.match(e2e.code, /await expect\(screen\..*\)\.toContainText\("1 item left"\)/);
+    assert.match(
+      e2e.code,
+      /await agent\.assert\("Buy milk is listed and the counter says 1 item left\."\);/,
+    );
+    assert.match(e2e.code, /await agent\.act\("[^"]*"\);/, "the drag is the agent's");
+    assert.doesNotMatch(e2e.code, /\bpage\./);
 
     // The exported test, minus the drag left to the agent, runs: exact steps first, so no act model call.
     const root = await project({});
@@ -274,6 +392,12 @@ test('export: a captured value becomes checks on the elements that show it', () 
     valueChecks('Buy milk\nBuy milk', [item]),
     [[item, 'Buy milk']],
     'repeated lines once',
+  );
+  const option = sig({ tag: 'button', text: 'Trail Mix 500 g', sig: { testid: 'option' } });
+  assert.deepEqual(
+    valueChecks('Search for trail mix and pick exactly Trail Mix 500 g.', [option]),
+    [],
+    'a sentence that names an element is not on it',
   );
   assert.deepEqual(
     valueChecks('$54.00', [sig({ tag: 'canvas' })]),

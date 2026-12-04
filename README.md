@@ -1,34 +1,61 @@
 # Testsy
 
-End-to-end tests for web apps that you can write in plain words, keep as code, and run in CI.
+**Describe a test. Testsy runs it, proves each check, and writes the code.**
 
 ```sh
-npx @testsy-ai/testsy explore https://shop.example.com "Add the blue desk to the cart and check the total is its price plus $9 shipping"
+npx @testsy-ai/testsy explore https://shop.example.com "Buy a gift card for friend@example.com and check the page says it was sent"
 ```
 
-Testsy runs that for real: an agent plans a checklist from your words, works through the app in Chromium, and an
-independent verifier decides each check from the value and the screen crop it read. When it passes, Testsy writes it
-down as a test file in your repo:
+Testsy runs that for real in Chromium. It plans a checklist from your words, works through the app, and an independent
+verifier decides each check from the value and the screen it read:
+
+```
+✓ purchase_gift_card: After the Buy gift card submission (a3), the page shows a success confirmation that the gift
+  card was sent and says a $10.00 gift card is on its way.
+✓ verify_sent_message: The confirmation is visibly rendered in s3 as "Gift card sent to friend@example.com". The
+  browser reading in c0 agrees with the visible pixels.
+Passed · report: .testsy/results/explore/gift-card-purchase/report.html
+```
+
+Every check links to its screenshot and the value it was decided on, in a report you can hand to someone. When the run
+passes, Testsy writes it down as a test file in your repo:
 
 ```ts
 import { test } from '@testsy-ai/testsy';
 
-test('add the blue desk to the cart', async ({ page, agent, expect }) => {
-  await page.goto('/');
+test('buy a gift card', async ({ page, agent, expect }) => {
+  await page.goto('/gift-cards');
 
-  await agent.act('Add the blue desk to the cart and open the cart.', async () => {
-    await page.getByRole('button', { name: 'Add blue desk to cart' }).click();
-    await page.getByRole('link', { name: 'Cart' }).click();
+  await agent.act('Buy a gift card for friend@example.com.', async () => {
+    await page.getByTestId('amount-10').click();
+    await page.getByTestId('recipient-input').fill('friend@example.com');
+    await page.getByRole('button', { name: 'Buy gift card' }).click();
   });
-  await expect(page.getByTestId('cart-total')).toContainText('$54.00');
-  await agent.assert('The total is the desk price plus $9 shipping.');
+  await expect(page.getByTestId('success-message')).toContainText('Gift card sent to friend@example.com');
+  await agent.assert('The page says the gift card was sent to friend@example.com.');
 });
 ```
 
 `npx testsy run` runs it. Exact steps cost nothing. If the page changes and they stop working, the agent reaches the
-goal instead and the run says it healed. Agent steps you write yourself (`agent.act('sign in as the admin')`) are
-recorded on their first passing run and replayed with no model call after that, so CI stays fast and cheap. Every
-`agent.assert` keeps its screenshot as proof.
+goal instead and the run says it healed. Every `agent.assert` keeps its screenshot as proof.
+
+## Why Testsy
+
+- **Plain words in, a verified run and code out.** You don't write the test first; you describe it, see it pass with
+  proof, then keep the code. `--format playwright` writes a plain Playwright spec, and `--format e2e` a test for
+  [e2e](https://github.com/tester-army/e2e) if that is what your repo runs.
+- **Steps that check their own work.** Before an `agent.act` reports its goal reached, it shows the text on the page
+  that proves each part, or looks again. `agent.assert` splits a claim into its conditions and works out counts, sums,
+  orders and ranges instead of judging a sentence.
+- **Pages other tools give up on.** Controls drawn on a canvas or shown as images, forms inside cross-origin frames,
+  lists that rebuild every second, dialogs that open a moment after the click, very long windowed lists, and files: it
+  opens what the site downloads (CSV, Excel, PDF, images) and can upload it again.
+- **Any model, at a known cost.** OpenAI, Anthropic (with prompt caching), OpenRouter, Ollama or any OpenAI-compatible
+  API, with a dollar cap per test. Agent steps are recorded on their first pass and replayed with no model call.
+
+Measured on e2e's own open web benchmark (46 tests, the same model and settings for both, December 2026): Testsy got
+45–46 of 46 right on a fresh run and 46 of 46 replayed; e2e got 40 and 41. e2e was about twice as cheap and faster per
+test on a fresh run. Details in [docs/benchmark.md](docs/benchmark.md).
 
 ## Quick start
 
@@ -72,7 +99,7 @@ Full reference: [writing tests](skills/testsy/references/writing-tests.md).
 | Command | What it does |
 | --- | --- |
 | `testsy init` | Config, an example test, the agent skill, a line in `AGENTS.md` |
-| `testsy explore <url> "<words>"` | Runs a test from plain words with the full engine; exports the passed run as a test file (`--format playwright` for a plain Playwright spec) |
+| `testsy explore <url> "<words>"` | Runs a test from plain words with the full engine; exports the passed run as a test file (`--format playwright` for a plain Playwright spec, `--format e2e` for an e2e test) |
 | `testsy run [files]` | Runs tests: `--grep`, `--tag`, `--headed`, `--workers`, `--retries`, `--reporter list,dot,json,junit,markdown`, `--strict-cache`, `--no-heal`, `--last-failed` |
 | `testsy list` | The tests a run would run |
 | `testsy doctor` | Checks Node, the browser, ffmpeg, the model, the config, the tests and the app, without running anything |
