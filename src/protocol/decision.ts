@@ -215,7 +215,9 @@ export function v12ControlPrompt(o: {
 }) {
   const parts = CONTROL_SECTIONS.filter((s) => {
     if (sectionIs(s, 'gestures')) return o.touch || o.gestures;
-    if (sectionIs(s, 'vision mode')) return o.visionActive;
+    // act mode keeps one system prompt for the whole step, so the provider's cache holds it: the vision section stays in
+    // and visionActive in each turn says whether its actions are accepted (src/engine/act-transcript.ts).
+    if (sectionIs(s, 'vision mode')) return o.visionActive || !!o.act;
     if (
       o.act &&
       ['capture', 'compare', 'previousactioneffect', 'visual capture', 'visual_capture'].some((p) =>

@@ -39,6 +39,8 @@ import {
 } from '../protocol/decision.js';
 import { actDecisionSchema, expandActDecision, ACT_MODE_PROMPT } from './act-decision.js';
 import { conversationFor } from './conversation.js';
+import { observationFor, feedbackFor, ACT_TRANSCRIPT_NOTE } from './act-transcript.js';
+import { splitTurn, turnText } from '../model/run-model.js';
 
 export const controlLoop = async (
   run: RunBasics &
@@ -158,10 +160,20 @@ export const controlLoop = async (
         modeInstructions: _m,
         ...turnInput
       } = turn.input;
-      turn.input.conversation = conversationFor(run.controllerTurns, {
-        observation: run.view.id,
-        user: turnInput,
-      });
+      // agent.act keeps a growing transcript the prompt cache can hold, with the page sent as its changes
+      // (src/engine/act-transcript.ts); a proof run keeps its journal memory.
+      if (run.request.mode === 'act' && !run.warmFallbackStep) {
+        turn.input.observation = observationFor(run.actTranscript.last, run.observation);
+        turn.input.feedback = feedbackFor(turn.input.feedback);
+        turn.input.conversation = {
+          transcript: run.actTranscript.pairs,
+          note: ACT_TRANSCRIPT_NOTE,
+        };
+      } else
+        turn.input.conversation = conversationFor(run.controllerTurns, {
+          observation: run.view.id,
+          user: turnInput,
+        });
     }
     const controlPrompt = v12ControlPrompt({
       touch: !!run.device.touch,
@@ -202,6 +214,15 @@ export const controlLoop = async (
         instruction: 'Reply with ONE short decision; keep every text field to one sentence.',
       };
       continue;
+    }
+    if (turn.input.conversation?.transcript) {
+      // The turn exactly as the model was sent it, and its reply: the next turn's prefix.
+      const { conversation: _t, responseSchema: _s, ...wire } = turn.input;
+      run.actTranscript.pairs.push({
+        user: turnText(splitTurn(wire).turn),
+        assistant: JSON.stringify(turn.rawDecision),
+      });
+      run.actTranscript.last = run.observation;
     }
     {
       const {

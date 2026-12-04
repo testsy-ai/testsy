@@ -11,6 +11,9 @@
   answers with a short note and the next action, the step checks the page once before it reports its goal reached,
   and a step that wants to give up before it has seen the page gets one look first. Recorded as a warm lock and
   replayed with no model call.
+- `agent.act` costs less: a step keeps one system prompt and a transcript that only grows, so each turn reads the earlier
+  turns from the provider's prompt cache; within a page the observation is sent as what changed, and each receipt as
+  its outcome. On e2e's web benchmark a cold run went from $0.147 to $0.094 and a replay from $0.056 to $0.028.
 - `agent.act` params: a password from `credential(name)` passed as a param is typed without reaching the model or any
   file; every other param reaches the step as a value to use.
 - `agent.assert` splits the claim into conditions (counts, sums, orders, ranges) and decides from them.

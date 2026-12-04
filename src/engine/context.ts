@@ -9,6 +9,7 @@
  * Fields are in the order the run creates them. A `readonly` field is one no piece outside `runV12` assigns.
  */
 import type { ActorTab, WebSurface } from './surface.js';
+import type { ActTranscript } from './act-transcript.js';
 import { type runModel } from '../model/run-model.js';
 import { type buildResult } from './result.js';
 import { type RunReview } from '../report/review.js';
@@ -214,6 +215,8 @@ export interface Verdicts {
   actChecks: { at: string; observation: string; reached: boolean; reason: string }[];
   /** act mode: the step asked to stop without having seen the page; vision stays on for the rest of the step. */
   actLook: boolean;
+  /** act mode: the turns as sent, the growing prefix of the next turn (src/engine/act-transcript.ts). */
+  actTranscript: ActTranscript;
   earlyTried: Map<string, string>;
   earlyStats: {
     batches: number;

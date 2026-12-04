@@ -84,3 +84,27 @@ export function todoModel(opts: { assert?: 'passed' | 'failed' } = {}) {
   };
   return { ask, calls };
 }
+
+/**
+ * The page's elements as an act-mode turn describes them: the observation is complete on a new page and otherwise
+ * only what changed since the turn before (src/engine/act-transcript.ts), so a scripted model rebuilds the page from
+ * the transcript the way a real one reads it.
+ */
+export function elementsNow(input: any): any[] {
+  const observations = [
+    ...((input.conversation?.transcript ?? []) as { user: string }[]).map(
+      (p) => JSON.parse(p.user).observation,
+    ),
+    input.observation,
+  ];
+  let page = new Map<string, any>();
+  for (const o of observations) {
+    if (!o) continue;
+    if (!o.changesSincePreviousTurn) page = new Map(o.elements.map((e: any) => [e.ref, e]));
+    else {
+      for (const ref of o.removed) page.delete(ref);
+      for (const e of o.changed) page.set(e.ref, e);
+    }
+  }
+  return [...page.values()];
+}

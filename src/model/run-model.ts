@@ -116,13 +116,38 @@ export function budgetPreflight() {
  * current input with its images. Every way of calling a model builds its request from this, so they all send the
  * model the same thing.
  */
+/** A controller turn's input, split into the task header (the same every turn) and the turn itself. */
+export function splitTurn(input: Record<string, unknown>) {
+  const { originalRequest, checklist, suppliedFiles, requestUrls, credentials, ...turn } = input;
+  return {
+    header: {
+      originalRequest,
+      checklist,
+      suppliedFiles,
+      ...(requestUrls ? { requestUrls } : {}),
+      ...(credentials ? { credentials } : {}),
+    },
+    turn,
+  };
+}
+
+/** The text of a turn as the model is sent it: kept verbatim in agent.act's transcript. */
+export const turnText = (turn: unknown) => JSON.stringify(turn);
+
 export async function modelMessages(input: unknown, images: { id: string; path: string }[] = []) {
   // Conversation memory (controller only): stable header first, then earlier turns as user/assistant
   // pairs, then the current turn. Same system prompt every turn so the provider's prefix cache holds.
   const { conversation, ...rest } = (input && typeof input === 'object' ? input : {}) as any;
   const prior: any[] = [];
   let current: any = input;
-  if (conversation) {
+  if (conversation?.transcript) {
+    // agent.act's growing transcript (src/engine/act-transcript.ts): header, then every earlier turn exactly as sent.
+    const { header, turn } = splitTurn(rest);
+    current = turn;
+    prior.push({ role: 'user', content: JSON.stringify({ ...header, note: conversation.note }) });
+    for (const p of conversation.transcript as { user: string; assistant: string }[])
+      prior.push({ role: 'user', content: p.user }, { role: 'assistant', content: p.assistant });
+  } else if (conversation) {
     const { originalRequest, checklist, suppliedFiles, requestUrls, credentials, ...turn } = rest;
     current = turn;
     prior.push({
@@ -151,7 +176,7 @@ export async function modelMessages(input: unknown, images: { id: string; path: 
     if (conversation.currentRecord)
       prior.push({ role: 'user', content: JSON.stringify(conversation.currentRecord) });
   }
-  const content: any[] = [{ type: 'text', text: JSON.stringify(current) }];
+  const content: any[] = [{ type: 'text', text: turnText(current) }];
   for (const image of images)
     content.push(
       { type: 'text', text: 'Source image ' + image.id },

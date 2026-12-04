@@ -13,7 +13,7 @@ import { resolveConfig } from '../src/project/config.js';
 import { collectTests, findTestFiles } from '../src/project/load.js';
 import { runTests } from '../src/project/runner.js';
 import { instantiateLock } from '../src/project/engine-act.js';
-import { project, serveTodo } from './helpers/project-app.js';
+import { project, serveTodo, elementsNow } from './helpers/project-app.js';
 
 const ADD = `import { test } from 'TESTSY_API';
 test('adds a todo', { url: '/' }, async ({ page, agent, expect }) => {
@@ -33,11 +33,17 @@ const finish = { note: 'Buy milk is in the list', next: { type: 'finish' } };
 /** The engine's purposes, answered for the todo page: fill the box, press Enter, finish (or stop). */
 function engineModel(opts: { stop?: boolean } = {}) {
   const calls: Record<string, number> = {};
-  const seen: { prompt?: string; input?: any; decides: any[]; check?: any } = { decides: [] };
+  const seen: { prompt?: string; input?: any; decides: any[]; prompts: string[]; check?: any } = {
+    decides: [],
+    prompts: [],
+  };
   const ask: Ask = async (p, i: any, purpose) => {
     calls[purpose] = (calls[purpose] ?? 0) + 1;
     if (purpose === 'decide' && !seen.input) Object.assign(seen, { prompt: p, input: i });
-    if (purpose === 'decide') seen.decides.push(i);
+    if (purpose === 'decide') {
+      seen.decides.push(JSON.parse(JSON.stringify(i))); // as sent: the transcript grows after the call
+      seen.prompts.push(p);
+    }
     if (purpose === 'act-check') {
       seen.check = i;
       return {
@@ -65,10 +71,10 @@ function engineModel(opts: { stop?: boolean } = {}) {
             blocker: 'tester-limitation',
           },
         };
-      const box = i.observation.elements.find((e: any) => /New todo/.test(e.name ?? e.text ?? ''));
-      const typed = i.observation.elements.some((e: any) => /Buy milk/.test(e.text ?? ''));
+      const box = elementsNow(i).find((e: any) => /New todo/.test(e.name ?? e.text ?? ''));
+      const typed = elementsNow(i).some((e: any) => /Buy milk/.test(e.text ?? ''));
       if (typed) return finish;
-      const filled = (i.observation.elements as any[]).some((e) => e.value === 'Buy milk');
+      const filled = (elementsNow(i) as any[]).some((e) => e.value === 'Buy milk');
       return filled
         ? act({ type: 'press', ref: box.ref, key: 'Enter' })
         : act({ type: 'fill', ref: box.ref, text: 'Buy milk' });
@@ -96,6 +102,23 @@ test('agent.act on the engine: live on the test page, recorded as a warm lock, r
     assert.deepEqual(Object.keys(m1.seen.input.responseSchema.properties).sort(), ['next', 'note']);
     assert.ok(!('checklist' in m1.seen.input) && !('saved' in m1.seen.input));
     assert.ok(!/^capture:|^compare:/m.test(m1.seen.prompt!) && /act mode:/.test(m1.seen.prompt!));
+    // Cache-friendly memory: one system prompt for the whole step, and each turn's prefix is every earlier turn exactly
+    // as it was sent, so a turn's new input is only its own message.
+    assert.equal(new Set(m1.seen.prompts).size, 1);
+    const [t1, t2] = m1.seen.decides;
+    assert.equal(t1.conversation.transcript.length, 0);
+    assert.equal(t2.conversation.transcript.length, 1);
+    const {
+      conversation: _c,
+      responseSchema: _r,
+      originalRequest: _o,
+      checklist: _k,
+      suppliedFiles: _f,
+      requestUrls: _u,
+      credentials: _cr,
+      ...firstTurn
+    } = t1;
+    assert.equal(t2.conversation.transcript[0].user, JSON.stringify(firstTurn));
     assert.equal(m1.calls['warm-compile'], 1, 'recorded once the step passed');
     assert.equal(
       m1.calls['act-check'],
@@ -216,7 +239,7 @@ test('agent.act on the engine: a rebuilt element is found again when the step ac
           })),
         };
       if (purpose === 'decide' || purpose === 'recover') {
-        const els = i.observation.elements as any[];
+        const els = elementsNow(i) as any[];
         const said = (e: any) => `${e.name ?? ''} ${e.text ?? ''}`;
         if (els.some((e) => /Buy milk/.test(said(e)) && e.role !== 'textbox')) return finish;
         const box = els.find((e) => /New todo/.test(said(e)));
@@ -297,7 +320,7 @@ test("agent.act on the engine: a credential's password passed as a param is type
           })),
         };
       if (purpose === 'decide') {
-        const els = i.observation.elements as any[];
+        const els = elementsNow(i) as any[];
         const said = (e: any) => `${e.name ?? ''} ${e.text ?? ''}`;
         if (els.some((e) => /Signed in/.test(said(e)))) return finish;
         assert.deepEqual(i.credentials, [{ name: 'bench', username: 'tester@example.dev' }]);
@@ -440,7 +463,7 @@ test('submits', { url: '/' }, async ({ page, agent, expect }) => {
           })),
         };
       if (purpose === 'decide') {
-        const els = i.observation.elements as any[];
+        const els = elementsNow(i) as any[];
         const said = (e: any) => `${e.name ?? ''} ${e.text ?? ''}`;
         if (els.some((e) => /Report submitted/.test(said(e)))) return finish;
         if (!clicked) {
@@ -521,7 +544,7 @@ test('round trip', { url: '/' }, async ({ page, agent, expect }) => {
           })),
         };
       if (purpose === 'decide') {
-        const els = i.observation.elements as any[];
+        const els = elementsNow(i) as any[];
         const said = (e: any) => `${e.name ?? ''} ${e.text ?? ''}`;
         if (els.some((e) => /Voucher verified/.test(said(e)))) return finish;
         if (!i.files?.length) {
@@ -604,7 +627,7 @@ test('claims', { url: '/' }, async ({ page, agent, expect }) => {
       if (purpose === 'decide') {
         const scroll = i.feedback?.receipt?.scroll ?? i.feedback?.receipt?.input?.scroll;
         if (scroll) landed.push(scroll);
-        const els = i.observation.elements as any[];
+        const els = elementsNow(i) as any[];
         const said = (e: any) => `${e.name ?? ''} ${e.text ?? ''}`;
         if (els.some((e) => /Golden Row claimed/.test(said(e)))) return finish;
         const claim = els.find((e) => /^\s*Claim\s*$/.test(said(e)));

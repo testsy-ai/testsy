@@ -1,4 +1,5 @@
 /** The state a run starts with. */
+import { newActTranscript } from './act-transcript.js';
 import { validateWarmLockV12 } from '../warm/lock.js';
 import { type DriftVerdict } from '../warm/core.js';
 import { resolve, join, dirname } from 'node:path';
@@ -252,6 +253,7 @@ export const initRun = async (
   run.earlyAudit = null;
   run.actChecks = [];
   run.actLook = false;
+  run.actTranscript = newActTranscript();
   run.earlyTried = new Map<string, string>();
   run.earlyStats = {
     batches: 0,
