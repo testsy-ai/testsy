@@ -55,7 +55,7 @@ test('shape: no file over 500 lines, and the oversized ones only shrink', () => 
 test('shape: every file says what it is for', () => {
   for (const f of files) {
     const t = text(f)
-      .replace(/^#!.*\n/, '')
+      .replace(/^#!.*\r?\n/, '')
       .trimStart();
     assert.ok(
       t.startsWith('//') || t.startsWith('/*'),

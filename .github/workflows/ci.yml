@@ -19,7 +19,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Install ffmpeg
         timeout-minutes: 5
-        run: sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y --no-install-recommends ffmpeg
+        run: sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y --no-install-recommends ffmpeg
       - run: npm run check
       - run: npm run build
       - name: Schemas are current
@@ -69,7 +69,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Install ffmpeg
         timeout-minutes: 5
-        run: sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y --no-install-recommends ffmpeg
+        run: sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y --no-install-recommends ffmpeg
       - run: npm ci
       - run: npm run build
       - name: Build the demo app

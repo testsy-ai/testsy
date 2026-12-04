@@ -19,10 +19,22 @@ test("android SDK: the Windows default is Android Studio's, under %LOCALAPPDATA%
   assert.equal(androidHome({ ANDROID_HOME: 'D:\\sdk' }, 'win32', 'C:\\Users\\j'), 'D:\\sdk');
 });
 
-test('which: a PATH search in Node, executables only on POSIX', async () => {
+test('which: a PATH search in Node (PATHEXT on Windows, executables only on POSIX)', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'which-'));
   const bin = path.join(dir, 'bin');
   mkdirSync(bin);
+  if (process.platform === 'win32') {
+    writeFileSync(path.join(bin, 'adb.exe'), 'x');
+    // (PATHEXT's own case: Windows file names are not case-sensitive)
+    assert.equal(
+      (
+        await which('adb', { PATH: `C:\\nowhere;${bin}`, PATHEXT: '.COM;.EXE' }, 'win32')
+      )?.toLowerCase(),
+      path.join(bin, 'adb.exe').toLowerCase(),
+    );
+    assert.equal(await which('missing', { PATH: bin, PATHEXT: '.EXE' }, 'win32'), null);
+    return;
+  }
   writeFileSync(path.join(bin, 'adb'), '#!/bin/sh\n');
   chmodSync(path.join(bin, 'adb'), 0o755);
   writeFileSync(path.join(bin, 'notexec'), 'x');
