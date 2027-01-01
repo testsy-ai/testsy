@@ -89,7 +89,7 @@ jobs:
             cd packages/mobile && npx tsx src/main.ts run --request requests/demo-android.json --adapter adb --out ../../mobile-runs/demo
             cd packages/mobile && (npx tsx src/main.ts run --request requests/demo-android-defect.json --adapter adb --out ../../mobile-runs/defect; test $? -eq 1)
             node -e "const r=require('./mobile-runs/defect/result.json'), s=Object.fromEntries(r.requirements.map(x=>[x.id,x.status])); console.log(r.verdict, s); if (r.verdict!=='failed' || s.R4!=='failed' || ['R1','R2','R3'].some(k=>s[k]!=='verified')) process.exit(1)"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mobile-runs
